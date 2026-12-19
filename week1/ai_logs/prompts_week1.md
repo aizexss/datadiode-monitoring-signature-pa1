@@ -3,9 +3,9 @@
 All prompts were sent in one incognito chat with Claude Sonnet 5.5 on 2026-12-19, in this order.
 The first message had `docs/requirements.md` and `docs/context.md` attached; no other files were attached.
 `eval_tests.py` was never attached or pasted. The texts below are exactly what was sent.
-Prompts 2–4 differ slightly from the planned versions (written before the work): they refer to the
+Prompts 2–5 differ slightly from the planned versions (written before the work): they refer to the
 model's own earlier files, and prompt 4 adds the AC-01/AC-02 checks that the model deferred in C3.
-Responses are saved verbatim in `ai_logs/c1_response.md` … `ai_logs/c4_response.md` and `ai_logs/c4b_response.md`.
+Responses are saved verbatim in `ai_logs/c1_response.md` … `ai_logs/c5_response.md` and `ai_logs/c4b_response.md`.
 
 ## Prompt 1 — C1 frame format and packer
 
@@ -90,3 +90,35 @@ Fix `store.py` so that `decision_log` and `quarantine` keep the full seq of any 
 
 Reply with the changed files in full.
 ````
+
+## Prompt 5 — C5 API and demo run
+
+Sent 15:54. Response: `c5_response.md`.
+
+````text
+Next component: C5 API and the demo run. Use the modules you already wrote (frame.py, tx.py, channel_sim.py, rx_verify.py, store.py) without changing them.
+
+1. `src/owtel/api.py`
+   - `route(store, method, path) -> (status, body_dict)` for `GET /records`, `GET /records/{source}/{epoch}/{seq}` and `GET /stats`.
+   - Other methods on these paths → 405; unknown paths → 404; a record that does not exist → 404; a bad epoch or seq in the path → 400.
+   - JSON only: payload as text if it is valid UTF-8, otherwise hex; seq as a full unsigned integer.
+   - `serve(store, host, port)` with `http.server` (read-only, no writes through the API).
+
+2. `src/owtel/run_demo.py`, CLI: `python -m owtel.run_demo --seed 42 --n 1500 --db runs/demo.db`
+   - Two sources, BOILER-01 and TURBINE-01, n records each, synthetic JSON telemetry (component, parameter, value, unit), values from the seed.
+   - Channel profile from requirements §4: drop 0.05, dup 0.10, reorder 0.10 (depth 16), corrupt 0.05, forge 0.05.
+   - Keys derived deterministically from the seed. Deterministic clock: received_at is the receive counter.
+   - Pipeline: Packer → ChannelSim → verify → Store.apply.
+   - Writes `runs/seed<seed>-n<n>.json` with: run_id, seed, n, git commit (`git rev-parse HEAD`, or "unknown"), Python version, channel profile, `stats()` verdict counters, number of received frames, `export_sha256()`.
+   - Prints a short summary.
+
+3. `tests/proto/test_api_demo.py` with tests for:
+   - AC-07: after a seeded run, `GET /stats` totals equal the number of `decision_log` entries.
+   - AC-08: no row in `records` whose (ID, payload SHA-256) is absent from the TX send log.
+   - AC-09: two runs with the same seed and configuration give identical counters and export hash; a different seed gives a different hash.
+   - 405 / 404 / 400 cases and one record lookup.
+   - Use a smaller n in tests so they run fast. Use `tmp_path` for databases and run logs.
+
+Reply with the full files.
+````
+
