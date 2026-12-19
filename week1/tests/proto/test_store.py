@@ -291,9 +291,10 @@ def test_unique_constraint_is_a_backstop(store, tmp_path):
     feed(store, packer().pack(SRC, PAYLOAD), 1)
     con = sqlite3.connect(str(tmp_path / "t.db"))
     with pytest.raises(sqlite3.IntegrityError):
+        # seq is stored as seq - 2^63, so seq 0 is -2^63 in the table
         con.execute("INSERT INTO records (source, epoch, seq, payload, payload_sha256,"
                     " received_at, run_id) VALUES (?,?,?,?,?,?,?)",
-                    (SRC, 1, 0, b"x", sha(b"x"), 0, "r"))
+                    (SRC, 1, 0 - 2**63, b"x", sha(b"x"), 0, "r"))
     con.close()
 
 
@@ -310,16 +311,29 @@ def test_data_persists_across_reopen(tmp_path):
     s2.close()
 
 
-def test_seq_beyond_sqlite_integer_is_quarantined(store):
-    unsigned = build_unsigned(SRC, 1, 2**63, 0, PAYLOAD)
-    data = unsigned + PRIV[SRC].sign(unsigned)
-    d = verify(data, PUB)
-    assert d.verdict == "VERIFIED"
-    assert store.apply(d, 1) == "QUARANTINE"
-    assert store.records() == []
-    e = store.decision_log()[0]
-    assert (e["verdict"], e["reason"]) == ("QUARANTINE", "MALFORMED")
-    assert e["source"] == SRC and e["seq"] is None
+def test_seq_above_2_63_is_kept_in_full(store):
+    top = 2**64 - 1
+
+    def signed(seq, priv=PRIV[SRC]):
+        unsigned = build_unsigned(SRC, 1, seq, 0, PAYLOAD)
+        return unsigned + priv.sign(unsigned)
+
+    assert feed(store, signed(top), 1) == "FORWARD"
+    assert feed(store, signed(top), 2) == "DUPLICATE"
+    assert feed(store, signed(5), 3) == "FORWARD"
+    assert feed(store, signed(top - 1, key("ATTACKER")), 4) == "QUARANTINE"
+
+    assert [r["seq"] for r in store.records()] == [5, top]       # numeric order kept
+    assert store.get_record(SRC, 1, top)["payload"] == PAYLOAD
+    assert store.get_record(SRC, 1, 2**63) is None
+    assert store.get_record(SRC, 1, 2**64) is None
+
+    log = store.decision_log()
+    assert [(e["verdict"], e["seq"]) for e in log] == [
+        ("FORWARD", top), ("DUPLICATE", top), ("FORWARD", 5), ("QUARANTINE", top - 1)]
+    q = store.quarantine()
+    assert [(r["source"], r["epoch"], r["seq"]) for r in q] == [(SRC, 1, top - 1)]
+    assert f"{SRC},1,{top}," in store.export_csv()
 
 
 def test_get_record(store):

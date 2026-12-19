@@ -2,6 +2,10 @@
 
 Tables: records (UNIQUE source, epoch, seq), conflicts, quarantine (bounded),
 decision_log. Only VERIFIED frames can change `records`.
+
+SEQ is an unsigned 64-bit number (0 <= seq < 2^64) but SQLite INTEGER is signed
+64-bit. The store therefore writes seq - 2^63 and adds 2^63 back when reading.
+This keeps the full range, numeric ordering and the UNIQUE constraint.
 """
 from __future__ import annotations
 
@@ -24,7 +28,7 @@ SAME_ID_OTHER_HASH = "SAME_ID_OTHER_HASH"
 
 UNPARSED = "(unparsed)"
 
-_SQL_INT_MAX = 2**63 - 1   # SQLite INTEGER is signed 64-bit; SEQ can be up to 2^64-1
+_SEQ_OFFSET = 2**63
 
 EXPORT_COLUMNS = ("source", "epoch", "seq", "payload_sha256", "received_at")
 
@@ -33,7 +37,7 @@ CREATE TABLE IF NOT EXISTS records (
     id             INTEGER PRIMARY KEY AUTOINCREMENT,
     source         TEXT    NOT NULL,
     epoch          INTEGER NOT NULL,
-    seq            INTEGER NOT NULL,
+    seq            INTEGER NOT NULL,   -- stored as seq - 2^63
     payload        BLOB    NOT NULL,
     payload_sha256 TEXT    NOT NULL,
     received_at    INTEGER NOT NULL,
@@ -44,7 +48,7 @@ CREATE TABLE IF NOT EXISTS conflicts (
     id             INTEGER PRIMARY KEY AUTOINCREMENT,
     source         TEXT    NOT NULL,
     epoch          INTEGER NOT NULL,
-    seq            INTEGER NOT NULL,
+    seq            INTEGER NOT NULL,   -- stored as seq - 2^63
     first_sha256   TEXT    NOT NULL,
     second_sha256  TEXT    NOT NULL,
     second_payload BLOB    NOT NULL,
@@ -59,7 +63,7 @@ CREATE TABLE IF NOT EXISTS quarantine (
     frame_sha256 TEXT    NOT NULL,
     source       TEXT,
     epoch        INTEGER,
-    seq          INTEGER
+    seq          INTEGER               -- stored as seq - 2^63
 );
 CREATE TABLE IF NOT EXISTS decision_log (
     id             INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -70,15 +74,16 @@ CREATE TABLE IF NOT EXISTS decision_log (
     frame_sha256   TEXT    NOT NULL,
     source         TEXT,
     epoch          INTEGER,
-    seq            INTEGER,
+    seq            INTEGER,            -- stored as seq - 2^63
     payload_sha256 TEXT,
     source_label   TEXT    NOT NULL
 );
 """
 
 
-def _sql_int(value: int) -> int | None:
-    return value if value <= _SQL_INT_MAX else None
+def _enc(seq: int) -> int:
+    """Unsigned 64-bit seq -> signed 64-bit SQLite integer (order preserving)."""
+    return seq - _SEQ_OFFSET
 
 
 class Store:
@@ -121,7 +126,7 @@ class Store:
         f = d.frame
         verdict, reason = d.verdict, d.reason
         if verdict == VERIFIED:
-            if f is None or f.seq > _SQL_INT_MAX:
+            if f is None:
                 verdict, reason = QUARANTINE, MALFORMED
         else:
             verdict, reason = QUARANTINE, (reason or MALFORMED)
@@ -149,14 +154,15 @@ class Store:
     def _accept(self, d: Decision, f: Frame, received_at: int) -> str:
         c = self._conn
         sha = hashlib.sha256(f.payload).hexdigest()
+        seq = _enc(f.seq)
         row = c.execute(
             "SELECT payload_sha256 FROM records WHERE source=? AND epoch=? AND seq=?",
-            (f.source_id, f.epoch, f.seq)).fetchone()
+            (f.source_id, f.epoch, seq)).fetchone()
         if row is None:
             c.execute(
                 "INSERT INTO records (source, epoch, seq, payload, payload_sha256,"
                 " received_at, run_id) VALUES (?,?,?,?,?,?,?)",
-                (f.source_id, f.epoch, f.seq, f.payload, sha, received_at, self.run_id))
+                (f.source_id, f.epoch, seq, f.payload, sha, received_at, self.run_id))
             verdict, reason = FORWARD, None
         elif row["payload_sha256"] == sha:
             verdict, reason = DUPLICATE, SAME_ID_SAME_HASH
@@ -165,7 +171,7 @@ class Store:
                 "INSERT INTO conflicts (source, epoch, seq, first_sha256,"
                 " second_sha256, second_payload, received_at, run_id)"
                 " VALUES (?,?,?,?,?,?,?,?)",
-                (f.source_id, f.epoch, f.seq, row["payload_sha256"], sha,
+                (f.source_id, f.epoch, seq, row["payload_sha256"], sha,
                  f.payload, received_at, self.run_id))
             verdict, reason = CONFLICT, SAME_ID_OTHER_HASH
         self._log(received_at, verdict, reason, d.frame_sha256, f, sha, f.source_id)
@@ -173,9 +179,10 @@ class Store:
 
     @staticmethod
     def _frame_id(f: Frame | None) -> tuple[Any, Any, Any]:
+        """(source, epoch, encoded seq) for SQL, or Nones if there is no frame."""
         if f is None:
             return None, None, None
-        return f.source_id, f.epoch, _sql_int(f.seq)
+        return f.source_id, f.epoch, _enc(f.seq)
 
     def _log(self, received_at: int, verdict: str, reason: str | None,
              frame_sha256: str, f: Frame | None, payload_sha256: str | None,
@@ -192,7 +199,11 @@ class Store:
 
     def _all(self, sql: str, args: tuple = ()) -> list[dict]:
         with self._lock:
-            return [dict(r) for r in self._conn.execute(sql, args).fetchall()]
+            rows = [dict(r) for r in self._conn.execute(sql, args).fetchall()]
+        for r in rows:
+            if r.get("seq") is not None:
+                r["seq"] += _SEQ_OFFSET      # back to the real unsigned seq
+        return rows
 
     def records(self, source: str | None = None) -> list[dict]:
         """Rows of `records`, sorted by (source, epoch, seq)."""
@@ -205,10 +216,12 @@ class Store:
         return self._all(sql + " ORDER BY source, epoch, seq", args)
 
     def get_record(self, source: str, epoch: int, seq: int) -> dict | None:
+        if not 0 <= seq < 2**64:
+            return None
         rows = self._all(
             "SELECT source, epoch, seq, payload, payload_sha256, received_at, run_id"
             " FROM records WHERE source=? AND epoch=? AND seq=?",
-            (source, epoch, seq))
+            (source, epoch, _enc(seq)))
         return rows[0] if rows else None
 
     def decision_log(self) -> list[dict]:
