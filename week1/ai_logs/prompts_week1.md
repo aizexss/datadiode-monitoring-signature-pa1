@@ -5,7 +5,7 @@ The first message had `docs/requirements.md` and `docs/context.md` attached; no 
 `eval_tests.py` was never attached or pasted. The texts below are exactly what was sent.
 Prompts 2–5 differ slightly from the planned versions (written before the work): they refer to the
 model's own earlier files, and prompt 4 adds the AC-01/AC-02 checks that the model deferred in C3.
-Responses are saved verbatim in `ai_logs/c1_response.md` … `ai_logs/c5_response.md` and `ai_logs/c4b_response.md`.
+Responses are saved verbatim in `ai_logs/c1_response.md` … `ai_logs/c5_response.md`, `ai_logs/c4b_response.md` and `ai_logs/c6_review_response.md`.
 
 ## Prompt 1 — C1 frame format and packer
 
@@ -122,3 +122,14 @@ Next component: C5 API and the demo run. Use the modules you already wrote (fram
 Reply with the full files.
 ````
 
+## Prompt 6 — Code Review of C3 and C4 (second approach)
+
+Sent 16:25 in the same chat as prompts 1–5. The text below was at the top of the attached file `prompt_6_code_review.md`; the rest of that file held the full texts of `docs/requirements.md`, `docs/context.md`, `src/owtel/frame.py`, `src/owtel/rx_verify.py` and `src/owtel/store.py` at commit `8f568f7`. Message typed with the attachment: `Do the code review task described at the top of the attached file.` Response: `c6_review_response.md`.
+
+````text
+Code review task (Python 3.11+ research prototype).
+
+The attached specification is `requirements.md` (Task 1) and `context.md`. Under review are `rx_verify.py` (C3 verifier) and `store.py` (C4 SQLite storage). `frame.py` is given only as context.
+
+Review `rx_verify.py` and `store.py` against requirements §3–4 and AC-01…AC-10. List concrete defects: file, line, why it is wrong, which AC it breaks. For each defect propose a minimal fix as a unified diff. Do not rewrite the files. If you find no defect for an AC, say so. Do not implement or review `replay_window.py` (C6).
+````

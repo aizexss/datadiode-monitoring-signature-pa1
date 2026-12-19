@@ -206,3 +206,10 @@ def test_ac10_broken_key_mapping_does_not_raise(good):
     assert (d.verdict, d.reason) == ("QUARANTINE", "BAD_SIGNATURE")
     d = verify(good, {})
     assert (d.verdict, d.reason) == ("QUARANTINE", "UNKNOWN_SOURCE")
+
+
+def test_ac10_released_memoryview(pub):
+    mv = memoryview(b"abc")
+    mv.release()
+    d = verify(mv, pub)
+    assert (d.verdict, d.reason) == ("QUARANTINE", "MALFORMED")

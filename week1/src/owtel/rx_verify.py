@@ -31,12 +31,15 @@ class Decision:
 
 def verify(data: bytes, keys: Mapping[str, Ed25519PublicKey]) -> Decision:
     """Verify received bytes. Never raises."""
-    raw = bytes(data) if isinstance(data, (bytes, bytearray, memoryview)) else b""
+    try:
+        raw = bytes(data) if isinstance(data, (bytes, bytearray, memoryview)) else b""
+    except Exception:            # e.g. a released memoryview
+        raw = b""
     digest = hashlib.sha256(raw).hexdigest()
     frame: Frame | None = None
     try:
         try:
-            frame = decode(data)
+            frame = decode(raw)  # decode the same bytes that were hashed
         except FrameError as exc:
             return Decision(QUARANTINE, exc.reason, digest, None)
 
