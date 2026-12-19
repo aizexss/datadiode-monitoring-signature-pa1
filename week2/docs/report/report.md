@@ -20,9 +20,9 @@ A receiver at the end of a one-way channel cannot ask the sender to repeat or co
 
 **Development objective.** A research prototype that (1) packs telemetry of simulated components of a combined heat and power plant (`BOILER-01`, `TURBINE-01`) into signed frames, (2) passes them through a seeded channel simulation, (3) verifies every frame, (4) stores verified records with full provenance and (5) serves them through a read-only API. The experimental component (6) is a bounded-memory replay window that survives receiver restarts.
 
-![Fig. 1. Components and data flow](img/fig1_en.svg)
+![Fig. 1. Components and data flow (C6, the replay window, is added inside C4 in Week 2, in front of the database lookup)](img/fig1_en.svg)
 
-The sender (C1) packs each record into a frame with an ID (source, epoch, sequence number), a SHA-256 of the payload and an Ed25519 signature over the whole frame. A seeded software channel (C2, external test environment) distorts the stream. The verifier (C3) checks structure, hash, source key and signature. Storage (C4) decides FORWARD, DUPLICATE or CONFLICT by the frame ID and keeps a decision log. A read-only API (C5) serves verified data. Component C6, the replay window, was generated in Week 2 under two context configurations.
+The sender (C1) packs each record into a frame with an ID (source, epoch, sequence number), a SHA-256 of the payload and an Ed25519 signature over all preceding bytes of the frame. A seeded software channel (C2, external test environment) distorts the stream. The verifier (C3) checks structure, hash, source key and signature. Storage (C4) decides FORWARD, DUPLICATE or CONFLICT by the frame ID and keeps a decision log. A read-only API (C5) serves verified data. Component C6, the replay window, was generated in Week 2 under two context configurations.
 
 ## 2. Requirements and Acceptance Criteria
 
@@ -96,7 +96,7 @@ Together DT and ET cover R1–R10, and no ET situation repeats a DT situation. P
 | C1 packer | `frame.py`, `tx.py` | `Packer(keys, epochs, clock).pack(source, payload) -> bytes`, `send_log` |
 | C2 channel | `channel_sim.py` | `send(bytes)`, `receive() -> bytes or None`, `flush()` |
 | C3 verifier | `rx_verify.py` | `verify(data, keys) -> Decision` (pure function, never raises) |
-| C4 storage | `store.py` | `Store(path, run_id, quarantine_limit).apply(decision, received_at) -> verdict` |
+| C4 storage | `store.py` | `Store(path, run_id, quarantine_limit).apply(decision, received_at) -> verdict`; Week 2 adds `window_path`, `window_size` |
 | C5 API | `api.py`, `run_demo.py` | `GET /records`, `/records/{source}/{epoch}/{seq}`, `/stats`; seeded demo run |
 | C6 window | `replay_window.py` | `check`, `mark`, `save`, `load`, `from_records`, `state_size_bytes` |
 
@@ -154,7 +154,7 @@ AC-05 and AC-07 hold, AC-08 finds 0 foreign rows, and a repeated run gives an id
 | Additional check (same for A and B) | Exp. A | Exp. B |
 |------|--|--|
 | DT-1…DT-6 | 6 / 6 | 6 / 6 |
-| AC-11: mismatches against `records`, seed-42 stream (2985 accepted frames) | 0 | 0 |
+| AC-11: mismatches, seed-42 stream (2985 authenticated frames: FORWARD + DUPLICATE) | 0 | 0 |
 | AC-12: state size after 10³ / 10⁴ / 10⁵ frames, 2 sources (bound 600 B) | 59 B, constant | 59 B, constant |
 | AC-13: four split points, `save` → `load` | identical | identical |
 | Differential test vs exact oracle (W = 1, 8, 64, 100; 400 streams; seq near 2⁶⁴) | 0 mismatches | 0 mismatches |
@@ -163,7 +163,7 @@ AC-05 and AC-07 hold, AC-08 finds 0 foreign rows, and a repeated run gives an id
 
 **(1) How did context affect correctness?** In this run it did not. Both solutions reached TPR = 100% and ND = 0 and passed every additional check. The hypothesis is not confirmed. The ordered rules R1–R10, the formulas and the exact interface in the task text were enough for the model to produce a correct module without the project source.
 
-**(2) What defects appeared in each solution?** None in either generated module. The Week 1 defects (D-W1-1, D-W1-2) concerned C3/C4, not C6. The integration code written for C6 passed its 11 new tests on the first run.
+**(2) What defects appeared in each solution?** None in either generated module. The Week 1 defects (D-W1-1, D-W1-2) concerned C3/C4, not C6. The integration code around C6 (in `store.py`) passed its 11 new integration tests and the full suite.
 
 **(3) Which required less time?** B: 2 min against 3 min, the difference coming from implementation time (1 against 2 min). The times were noted at minute resolution and there is one trial per configuration, so a one-minute difference is within the measurement error and is not evidence of an effect.
 
