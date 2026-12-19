@@ -1,0 +1,152 @@
+"""C5 read-only HTTP API.
+
+    GET /records
+    GET /records/{source}/{epoch}/{seq}
+    GET /stats
+
+route() is a pure mapping (store, method, path) -> (status, body); it only
+reads from the store. serve() / make_server() put it behind http.server.
+"""
+from __future__ import annotations
+
+import json
+import re
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import unquote, urlsplit
+
+from .store import Store
+
+_UINT = re.compile(r"[0-9]{1,20}")      # ASCII digits only, no sign
+_EPOCH_LIMIT = 2**32
+_SEQ_LIMIT = 2**64
+
+_NOT_FOUND = (404, {"error": "not found"})
+_NOT_ALLOWED = (405, {"error": "method not allowed", "allow": ["GET"]})
+
+
+def _parse_uint(text: str, limit: int) -> int | None:
+    if _UINT.fullmatch(text) is None:
+        return None
+    value = int(text)
+    return value if value < limit else None
+
+
+def _record_json(row: dict) -> dict:
+    payload: bytes = row["payload"]
+    try:
+        text, encoding = payload.decode("utf-8"), "utf-8"
+    except UnicodeDecodeError:
+        text, encoding = payload.hex(), "hex"
+    return {
+        "source": row["source"],
+        "epoch": row["epoch"],
+        "seq": row["seq"],                      # full unsigned integer
+        "payload": text,
+        "payload_encoding": encoding,
+        "payload_sha256": row["payload_sha256"],
+        "received_at": row["received_at"],
+        "run_id": row["run_id"],
+    }
+
+
+def _segments(path: str) -> list[str] | None:
+    try:
+        p = urlsplit(path).path             # query string is ignored
+    except ValueError:
+        return None
+    if not p.startswith("/"):
+        return None
+    return p[1:].split("/")
+
+
+def route(store: Store, method: str, path: str) -> tuple[int, dict]:
+    """Map a request to (status, JSON-able dict). Never raises."""
+    try:
+        return _route(store, method, path)
+    except Exception:
+        return 500, {"error": "internal error"}
+
+
+def _route(store: Store, method: str, path: str) -> tuple[int, dict]:
+    segs = _segments(path)
+    if segs is None:
+        return _NOT_FOUND
+
+    if segs == ["records"]:
+        kind = "list"
+    elif segs == ["stats"]:
+        kind = "stats"
+    elif len(segs) == 4 and segs[0] == "records":
+        kind = "record"
+    else:
+        return _NOT_FOUND
+
+    if method.upper() != "GET":
+        return _NOT_ALLOWED
+
+    if kind == "stats":
+        return 200, store.stats()
+
+    if kind == "list":
+        rows = [_record_json(r) for r in store.records()]
+        return 200, {"count": len(rows), "records": rows}
+
+    source = unquote(segs[1])
+    epoch = _parse_uint(segs[2], _EPOCH_LIMIT)
+    seq = _parse_uint(segs[3], _SEQ_LIMIT)
+    if epoch is None or seq is None:
+        return 400, {"error": "epoch must be an integer in [0, 2^32) and "
+                              "seq an integer in [0, 2^64)"}
+    row = store.get_record(source, epoch, seq)
+    if row is None:
+        return 404, {"error": "record not found"}
+    return 200, _record_json(row)
+
+
+# ------------------------------------------------------------------ server
+
+class _Handler(BaseHTTPRequestHandler):
+    server_version = "owtel-api/1"
+
+    def _handle(self, method: str) -> None:
+        status, body = route(self.server.store, method, self.path)
+        data = json.dumps(body, sort_keys=True).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        if status == 405:
+            self.send_header("Allow", "GET")
+        self.end_headers()
+        if method != "HEAD":
+            self.wfile.write(data)
+
+    def do_GET(self) -> None: self._handle("GET")
+    def do_HEAD(self) -> None: self._handle("HEAD")
+    def do_POST(self) -> None: self._handle("POST")
+    def do_PUT(self) -> None: self._handle("PUT")
+    def do_PATCH(self) -> None: self._handle("PATCH")
+    def do_DELETE(self) -> None: self._handle("DELETE")
+    def do_OPTIONS(self) -> None: self._handle("OPTIONS")
+
+    def log_message(self, format: str, *args) -> None:   # keep the console quiet
+        pass
+
+
+def make_server(store: Store, host: str = "127.0.0.1",
+                port: int = 8000) -> ThreadingHTTPServer:
+    """Return an unstarted server. Use port 0 to let the OS pick a free port."""
+    server = ThreadingHTTPServer((host, port), _Handler)
+    server.daemon_threads = True
+    server.store = store
+    return server
+
+
+def serve(store: Store, host: str = "127.0.0.1", port: int = 8000) -> None:
+    """Serve the read-only API until interrupted."""
+    server = make_server(store, host, port)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
