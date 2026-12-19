@@ -14,5 +14,21 @@ Complete project. Starts as an exact copy of `week1/` at tag `v0.1-week1` (commi
 - Evaluation: the 6 hidden evaluation tests (SHA-256 recorded in `docs/devlog.md`) are added to `tests/eval/`
   only after both answers are saved; metrics TPR, ND, TDT.
 
-## Status
-- Prompts A and B committed; runs pending.
+## Results
+| | A (minimal) | B (extended) |
+|---|---|---|
+| ET passed / TPR | 6 / 6 — 100% | 6 / 6 — 100% |
+| Defects (ND) | 0 | 0 |
+| TDT, min (impl + verif + corr) | 3 (2 + 1 + 0) | 2 (1 + 1 + 0) |
+
+Details and additional checks: `results/week2_results.md`. Solution B is integrated into C4
+(`src/owtel/replay_window.py`, `src/owtel/store.py`); full suite: 193 passed.
+
+```bash
+cd week2
+pip install -r requirements.txt
+python -m pytest -q                              # 193 passed (prototype, DT, ET, integration)
+sha256sum -c results/EVAL_SHA256                 # evaluation tests unchanged since Week 1
+results/evaluate_original.sh A                   # re-evaluate an original answer (A or B)
+PYTHONPATH=src python -m owtel.run_demo --seed 42 --n 1500 --db runs/demo.db
+```

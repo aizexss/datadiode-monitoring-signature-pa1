@@ -10,7 +10,7 @@
   "export_sha256": "19b35d6b5d26635ab959977b6822c9815da4466d53c71ba243552494647665f6",
   "frames_received": 3301,
   "frames_sent": 3000,
-  "git_commit": "b099f2e4c2fb655353188001f2f7e6824291297e",
+  "git_commit": "a0fb0b77afe5b9a55a829ab4b659c305a5df779c",
   "n": 1500,
   "python_version": "3.13.18",
   "reasons": {
@@ -27,5 +27,7 @@
     "DUPLICATE": 265,
     "FORWARD": 2720,
     "QUARANTINE": 316
-  }
+  },
+  "window_size": 64,
+  "window_state_bytes": 59
 }
