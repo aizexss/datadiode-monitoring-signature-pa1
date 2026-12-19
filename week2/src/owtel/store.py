@@ -12,11 +12,13 @@ from __future__ import annotations
 import csv
 import hashlib
 import io
+import os
 import sqlite3
 import threading
 from typing import Any
 
 from .frame import MALFORMED, Frame
+from .replay_window import ReplayWindow, StateCorruptedError
 from .rx_verify import QUARANTINE, VERIFIED, Decision
 
 FORWARD = "FORWARD"
@@ -27,6 +29,10 @@ SAME_ID_SAME_HASH = "SAME_ID_SAME_HASH"
 SAME_ID_OTHER_HASH = "SAME_ID_OTHER_HASH"
 
 UNPARSED = "(unparsed)"
+
+# Week 2: C6 ReplayWindow in front of the database lookup (requirements §5)
+TOO_OLD = "TOO_OLD"
+STATE_REBUILT = "STATE_REBUILT"
 
 _SEQ_OFFSET = 2**63
 
@@ -78,6 +84,12 @@ CREATE TABLE IF NOT EXISTS decision_log (
     payload_sha256 TEXT,
     source_label   TEXT    NOT NULL
 );
+CREATE TABLE IF NOT EXISTS events (
+    id      INTEGER PRIMARY KEY AUTOINCREMENT,
+    run_id  TEXT    NOT NULL,
+    kind    TEXT    NOT NULL,
+    detail  TEXT    NOT NULL
+);
 """
 
 
@@ -87,9 +99,15 @@ def _enc(seq: int) -> int:
 
 
 class Store:
-    """Store(path, run_id, quarantine_limit). `path` may be ":memory:"."""
+    """Store(path, run_id, quarantine_limit, window_path, window_size).
 
-    def __init__(self, path: str, run_id: str, quarantine_limit: int = 1000) -> None:
+    `path` may be ":memory:". With `window_path`, a C6 ReplayWindow is kept in
+    front of the database lookup and saved to that file after every FORWARD;
+    without it the store behaves exactly as in Week 1.
+    """
+
+    def __init__(self, path: str, run_id: str, quarantine_limit: int = 1000,
+                 window_path: str | None = None, window_size: int = 64) -> None:
         if quarantine_limit < 0:
             raise ValueError("quarantine_limit must be >= 0")
         self.path = str(path)
@@ -100,6 +118,30 @@ class Store:
         self._conn.row_factory = sqlite3.Row
         with self._lock, self._conn:
             self._conn.executescript(_SCHEMA)
+        self.window_path = None if window_path is None else str(window_path)
+        self.window: ReplayWindow | None = None
+        if self.window_path is not None:
+            self.window = self._open_window(window_size)
+
+    def _open_window(self, size: int) -> ReplayWindow:
+        """Load the saved window; if that fails, rebuild it from `records`."""
+        try:
+            return ReplayWindow.load(self.window_path, size)
+        except StateCorruptedError as exc:
+            rows = self.records()
+            window = ReplayWindow.from_records(rows, size)
+            if os.path.exists(self.window_path) or rows:
+                with self._lock, self._conn:
+                    self._conn.execute(
+                        "INSERT INTO events (run_id, kind, detail) VALUES (?,?,?)",
+                        (self.run_id, STATE_REBUILT,
+                         f"{len(rows)} records; {exc}"))
+            window.save(self.window_path)
+            return window
+
+    def events(self) -> list[dict]:
+        """Receiver events such as STATE_REBUILT, oldest first."""
+        return self._all("SELECT run_id, kind, detail FROM events ORDER BY id")
 
     def close(self) -> None:
         with self._lock:
@@ -119,8 +161,14 @@ class Store:
         Exactly one decision_log entry is written per call, in the same
         transaction as any change to records / conflicts / quarantine.
         """
-        with self._lock, self._conn:
-            return self._apply(decision, received_at)
+        with self._lock:
+            with self._conn:
+                verdict = self._apply(decision, received_at)
+            if verdict == FORWARD and self.window is not None:
+                f = decision.frame
+                self.window.mark(f.source_id, f.epoch, f.seq)   # after commit
+                self.window.save(self.window_path)
+            return verdict
 
     def _apply(self, d: Decision, received_at: int) -> str:
         f = d.frame
@@ -136,9 +184,14 @@ class Store:
         return self._accept(d, f, received_at)
 
     def _quarantine(self, d: Decision, f: Frame | None, reason: str,
-                    received_at: int) -> str:
+                    received_at: int, verified: bool = False) -> str:
         src, epoch, seq = self._frame_id(f)
-        label = f"{f.source_id} (unverified)" if f is not None else UNPARSED
+        if f is None:
+            label = UNPARSED
+        elif verified:              # authentic but TOO_OLD: counted under the source
+            label = f.source_id
+        else:
+            label = f"{f.source_id} (unverified)"
         c = self._conn
         c.execute(
             "INSERT INTO quarantine (run_id, received_at, reason, frame_sha256,"
@@ -155,6 +208,23 @@ class Store:
         c = self._conn
         sha = hashlib.sha256(f.payload).hexdigest()
         seq = _enc(f.seq)
+        if self.window is not None:
+            w = self.window.check(f.source_id, f.epoch, f.seq)
+            if w == TOO_OLD:                       # §5: QUARANTINE / TOO_OLD
+                return self._quarantine(d, f, TOO_OLD, received_at, verified=True)
+            if w == "NEW":                         # §5: INSERT, UNIQUE as backstop
+                try:
+                    c.execute(
+                        "INSERT INTO records (source, epoch, seq, payload, payload_sha256,"
+                        " received_at, run_id) VALUES (?,?,?,?,?,?,?)",
+                        (f.source_id, f.epoch, seq, f.payload, sha, received_at,
+                         self.run_id))
+                    self._log(received_at, FORWARD, None, d.frame_sha256, f, sha,
+                              f.source_id)
+                    return FORWARD
+                except sqlite3.IntegrityError:
+                    pass                           # already stored: look it up
+            # DUPLICATE (or NEW hitting the backstop): lookup decides DUPLICATE/CONFLICT
         row = c.execute(
             "SELECT payload_sha256 FROM records WHERE source=? AND epoch=? AND seq=?",
             (f.source_id, f.epoch, seq)).fetchone()

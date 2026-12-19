@@ -34,6 +34,7 @@ CHANNEL_PROFILE = {"drop": 0.05, "dup": 0.10, "reorder": 0.10,
 BASE_TS_MS = 1_700_000_000_000
 TICK_MS = 1000
 QUARANTINE_LIMIT = 1000
+WINDOW_SIZE = 64          # Week 2: C6 ReplayWindow in front of the database
 
 # (parameter, unit, mean, sigma) per simulated plant component
 SIGNALS = {
@@ -87,7 +88,7 @@ def run_demo(seed: int, n: int, db_path, runs_dir="runs",
     db_path, runs_dir = Path(db_path), Path(runs_dir)
     db_path.parent.mkdir(parents=True, exist_ok=True)
     runs_dir.mkdir(parents=True, exist_ok=True)
-    for suffix in ("", "-journal", "-wal", "-shm"):
+    for suffix in ("", "-journal", "-wal", "-shm", ".window.state"):
         Path(str(db_path) + suffix).unlink(missing_ok=True)
 
     priv = {s: derive_key(seed, s) for s in SOURCES}
@@ -100,7 +101,8 @@ def run_demo(seed: int, n: int, db_path, runs_dir="runs",
     telemetry = random.Random(f"owtel-telemetry|{seed}")   # separate from the channel's stream
 
     received = 0
-    with Store(str(db_path), run_id, QUARANTINE_LIMIT) as store:
+    with Store(str(db_path), run_id, QUARANTINE_LIMIT,
+               window_path=str(db_path) + ".window.state", window_size=WINDOW_SIZE) as store:
 
         def drain() -> None:
             nonlocal received
@@ -128,6 +130,8 @@ def run_demo(seed: int, n: int, db_path, runs_dir="runs",
             "verdicts": stats["verdicts"],
             "reasons": stats["reasons"],
             "records": len(store.records()),
+            "window_size": WINDOW_SIZE,
+            "window_state_bytes": store.window.state_size_bytes(),
             "export_sha256": store.export_sha256(),
         }
 
