@@ -3,7 +3,7 @@
 AI assistant: Claude (Anthropic), model Claude Sonnet 5.5 (`claude-sonnet-5-5`), used in separate sessions without access to other projects.
 Approaches compared later (PA5): **Code Generation** (AI writes code) and **Code Review** (AI analyses existing code).
 Times: own wall-clock minutes, measured per phase (implementation, verification, correction).
-Operator: rows 1–7 — the author sent the prompts; files were transferred from the answers by Claude Opus 5.5 without edits. From 2026-12-19 16:02 (after C5), at the author's request, Claude Opus 5.5 also sent the prompts in the author's browser, ran the tests and made the commits; the author reviews the results.
+Operator: rows 1–7 — the author sent the prompts; files were transferred from the answers by Claude Opus 5.5 without edits. From 2026-12-19 16:02 (after C5), at the author's request, Claude Opus 5.5 also transferred the answers, ran the tests and made the commits; the author kept sending every prompt himself (prompt 6, experiments A and B) and reviews the results.
 
 | # | Date | Task | Acceptance criteria | AI tool / model | Approach | Context given to AI | T impl | T verif | T corr | Defects found | Decision & verification |
 |---|---|---|---|---|---|---|---|---|---|---|---|

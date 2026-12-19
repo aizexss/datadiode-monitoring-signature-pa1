@@ -33,3 +33,20 @@ table.tp-meta td{border:none;border-bottom:1px solid #ddd;padding:5px 6px}
 table.tp-meta td:first-child{color:#555;width:30%}
 .tp-note{margin-top:60px;font-size:8.5pt;color:#777;font-style:italic}
 .pb{break-after:page;page-break-after:always}
+.devlog{font-size:7.2pt;line-height:1.25}
+.devlog table{font-size:6.6pt;break-inside:auto}
+.devlog tr{break-inside:avoid}
+.devlog th,.devlog td{padding:2px 3px}
+.devlog code{font-size:6.2pt}
+.devlog table{table-layout:fixed;width:100%}
+.devlog td,.devlog th{overflow-wrap:anywhere;word-break:break-word}
+.devlog code{white-space:normal;overflow-wrap:anywhere}
+.devlog th:nth-child(1){width:2.5%}.devlog th:nth-child(2){width:6.5%}.devlog th:nth-child(3){width:12%}
+.devlog th:nth-child(4){width:8%}.devlog th:nth-child(5){width:8%}.devlog th:nth-child(6){width:7%}
+.devlog th:nth-child(7){width:11%}.devlog th:nth-child(8),.devlog th:nth-child(9),.devlog th:nth-child(10){width:3.5%}
+.devlog th:nth-child(11){width:4.5%}.devlog th:nth-child(12){width:30%}
+.devlog p{overflow-wrap:anywhere}
+@page land { size: A4 landscape; margin: 12mm 12mm; }
+.devlog-wrap{page:land}
+.devlog{font-size:7.6pt}
+.devlog table{font-size:7pt}

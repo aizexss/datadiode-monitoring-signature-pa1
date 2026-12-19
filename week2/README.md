@@ -29,6 +29,9 @@ cd week2
 pip install -r requirements.txt
 python -m pytest -q                              # 193 passed (prototype, DT, ET, integration)
 sha256sum -c results/EVAL_SHA256                 # evaluation tests unchanged since Week 1
-results/evaluate_original.sh A                   # re-evaluate an original answer (A or B)
+python results/evaluate_original.py A           # re-evaluate an original answer (A or B): 12 passed
+python -m pytest tests/eval -v                   # ET-1..ET-6 on the integrated version
 PYTHONPATH=src python -m owtel.run_demo --seed 42 --n 1500 --db runs/demo.db
 ```
+
+Windows (cmd): the same commands work except `sha256sum` (`evaluate_original.py` checks and prints the hash itself); before the demo run `set PYTHONPATH=src`. `evaluate_original.sh` is the bash variant of the same script.
