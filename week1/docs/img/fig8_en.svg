@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="240" viewBox="0 0 900 240" font-family="DejaVu Sans, sans-serif" font-size="12">
+<rect width="900" height="240" fill="#fff"/>
+<text x="10" y="22" font-weight="bold">Replay window for one source — illustration with W = 8 (the prototype uses W = 64)</text>
+<text x="10" y="42" font-size="11" fill="#444">Highest accepted sequence number (max) = 20, so the window covers numbers 13…20.</text>
+<rect x="10" y="60" width="240" height="40" fill="#fbeaea" stroke="#b03030"/>
+<text x="130" y="85" text-anchor="middle" fill="#b03030">≤ 12 → TOO_OLD</text>
+<rect x="260" y="60" width="50" height="40" fill="#2a6db5" stroke="#555"/><text x="285" y="85" text-anchor="middle" fill="#fff">13</text><rect x="310" y="60" width="50" height="40" fill="#ffffff" stroke="#555"/><text x="335" y="85" text-anchor="middle" fill="#333">14</text><rect x="360" y="60" width="50" height="40" fill="#2a6db5" stroke="#555"/><text x="385" y="85" text-anchor="middle" fill="#fff">15</text><rect x="410" y="60" width="50" height="40" fill="#2a6db5" stroke="#555"/><text x="435" y="85" text-anchor="middle" fill="#fff">16</text><rect x="460" y="60" width="50" height="40" fill="#ffffff" stroke="#555"/><text x="485" y="85" text-anchor="middle" fill="#333">17</text><rect x="510" y="60" width="50" height="40" fill="#2a6db5" stroke="#555"/><text x="535" y="85" text-anchor="middle" fill="#fff">18</text><rect x="560" y="60" width="50" height="40" fill="#2a6db5" stroke="#555"/><text x="585" y="85" text-anchor="middle" fill="#fff">19</text><rect x="610" y="60" width="50" height="40" fill="#2a6db5" stroke="#555"/><text x="635" y="85" text-anchor="middle" fill="#fff">20</text>
+<rect x="670" y="60" width="220" height="40" fill="#e6f4e6" stroke="#2a7a2a"/>
+<text x="780" y="85" text-anchor="middle" fill="#2a7a2a">≥ 21 → NEW</text>
+<rect x="10" y="118" width="16" height="16" fill="#2a6db5"/><text x="34" y="131">already accepted → DUPLICATE (e.g. 15)</text>
+<rect x="380" y="118" width="16" height="16" fill="#fff" stroke="#555"/><text x="404" y="131">in window, not yet seen → NEW (e.g. 14, 17: late or reordered frames)</text>
+<text x="10" y="165">TOO_OLD: the window no longer remembers numbers ≤ 12, so it cannot prove the frame is new and rejects it.</text>
+<text x="10" y="185">Accepting 21 moves the window to 14…21. Memory per source: epoch + max + W bits, independent of stream length.</text>
+<text x="10" y="205">A newer epoch (sender restart) resets the window of that source; a frame from an older epoch → TOO_OLD.</text>
+<text x="10" y="225">After each accepted frame the window is saved to disk, so it survives a receiver restart.</text>
+</svg>
