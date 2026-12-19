@@ -1,13 +1,10 @@
 """DT-1…DT-6 (Task 1, Section 8). May be shared with the AI assistant (Experiment B).
 
-Marked xfail until the Week 2 implementation exists.
+Week 2: the module-level xfail marker of Week 1 is removed; these tests must pass.
 """
 import pytest
 
 from owtel.replay_window import ReplayWindow, StateCorruptedError
-
-pytestmark = pytest.mark.xfail(raises=NotImplementedError, strict=False,
-                               reason="ReplayWindow is Week 2 functionality")
 S = "BOILER-01"
 
 

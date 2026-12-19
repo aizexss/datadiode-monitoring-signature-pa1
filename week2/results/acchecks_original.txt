@@ -1,0 +1,4 @@
+== A
+{'differential_mismatches_and_too_old_marks': (0, 0), 'AC11_mismatches_checked': (0, 2985), 'AC12_sizes_1e3_1e4_1e5': [59, 59, 59], 'AC13_identical': True, 'corruption_filebytes_silent_wrongexc': (198, 0, [])}
+== B
+{'differential_mismatches_and_too_old_marks': (0, 0), 'AC11_mismatches_checked': (0, 2985), 'AC12_sizes_1e3_1e4_1e5': [59, 59, 59], 'AC13_identical': True, 'corruption_filebytes_silent_wrongexc': (196, 0, [])}

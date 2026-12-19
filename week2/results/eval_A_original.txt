@@ -1,0 +1,22 @@
+tests/eval/eval_tests.py: OK
+============================= test session starts ==============================
+platform linux -- Python 3.13.18, pytest-9.1.1, pluggy-1.6.0 -- /usr/local/bin/python3
+rootdir: /tmp/tmp.KwtMssjWAK/week1
+configfile: pytest.ini
+plugins: anyio-4.15.1
+collecting ... collected 12 items
+
+tests/eval/eval_tests.py::test_et1_sources_are_independent PASSED        [  8%]
+tests/eval/eval_tests.py::test_et2_check_does_not_change_state PASSED    [ 16%]
+tests/eval/eval_tests.py::test_et3_new_epoch_resets_window PASSED        [ 25%]
+tests/eval/eval_tests.py::test_et4_rebuild_from_records PASSED           [ 33%]
+tests/eval/eval_tests.py::test_et5_mark_too_old_raises PASSED            [ 41%]
+tests/eval/eval_tests.py::test_et6_input_limits PASSED                   [ 50%]
+tests/dev/test_replay_window_dev.py::test_dt1_sequential_stream_all_new PASSED [ 58%]
+tests/dev/test_replay_window_dev.py::test_dt2_repeat_and_late_frame PASSED [ 66%]
+tests/dev/test_replay_window_dev.py::test_dt3_lower_edge_of_window PASSED [ 75%]
+tests/dev/test_replay_window_dev.py::test_dt4_save_load_restart PASSED   [ 83%]
+tests/dev/test_replay_window_dev.py::test_dt5_invalid_inputs PASSED      [ 91%]
+tests/dev/test_replay_window_dev.py::test_dt6_corrupted_state_file PASSED [100%]
+
+============================== 12 passed in 0.08s ==============================
