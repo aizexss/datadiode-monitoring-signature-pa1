@@ -4,3 +4,4 @@ __pycache__/
 *.db
 *.state
 keys/*.priv
+.pytest_cache/
