@@ -5,7 +5,7 @@
 <p class="date">Repository: <a href="https://github.com/aizexss/datadiode-monitoring-signature-pa1/tree/main/pa2">github.com/aizexss/datadiode-monitoring-signature-pa1/tree/main/pa2</a> · 26 December 2026</p>
 </header>
 
-How to read: the sections follow the stages of the assignment. Each stage starts with a table **Requirement of the assignment → Our project → Where (file in `pa2/`)**, followed by the content itself. ✓ = covered. The last section maps the work to the five assessment indicators.
+How to read: the sections follow the stages of the assignment. Each stage starts with a table **Requirement of the assignment → Our project → Where (file in `pa2/`)**, followed by the content itself. ✓ = covered.
 
 | Report section (assignment §6) | Where it is in this document |
 |---|---|
@@ -182,15 +182,5 @@ How to read: the sections follow the stages of the assignment. Each stage starts
 | Threat controls | T1–T8 | one check per control (Stage 5) |
 
 **Ground truth (AC-13).** The channel simulator is seeded, so the sender's log says exactly which records were sent. For every source and epoch, *sent − stored* (up to H) must equal *LOST ∪ PENDING* in the report, number by number. This is the strongest check because it does not depend on how the module itself computes gaps.
-
-## Assessment Criteria
-
-| Indicator | “Excellent (90–100)” requires | How our work meets it | Where |
-|---|---|---|---|
-| 1. Testability of requirements and acceptance criteria | unambiguous, testable requirements | each FR is a rule with a formula or exact output; ambiguities removed with the AI review; 14 criteria with exact expected values for normal, boundary and invalid input | Stages 1–3 |
-| 2. Comparison and justification of architecture options | options compared with justified criteria | two feasible options; each criterion taken from a requirement; choice justified for a one-way channel; limitation and the case where A wins stated | Stage 4 |
-| 3. Consistency between the diagram and the code | diagram elements map to code components in a working scenario | each box of Fig. 1 is one component with one responsibility and one place in the data flow; working scenario traced along the arrows: frame → TB1 → receiver → database → read → analyze → report → TB2 → operator | Fig. 1 |
-| 4. Links between threats, components and controls | each threat linked to a component and a control | T1–T8: component, consequence, control and how the control is verified; PA5 control chosen | Stage 5 |
-| 5. Verification results against the specification | results confirm the specification | every requirement mapped to at least one criterion with an exact expected value; independent ground truth from the send log | Stages 3, 6 |
 
 **Course reading used:** Hilburn and Towhidnejad, *Software Engineering Practice* (Stages 1–3); Richards and Ford, *Fundamentals of Software Architecture* (Stage 4); Shostack, *Threat Modeling* (Stage 5).
