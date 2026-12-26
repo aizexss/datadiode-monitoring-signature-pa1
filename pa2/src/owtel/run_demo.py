@@ -80,11 +80,15 @@ def git_commit() -> str:
 
 
 def run_demo(seed: int, n: int, db_path, runs_dir="runs",
-             profile: dict | None = None) -> DemoResult:
+             profile: dict | None = None,
+             restart_at: dict[str, int] | None = None) -> DemoResult:
+    """restart_at (PA2): {source: i} restarts that sender (epoch + 1, seq 0) before record i.
+    Without it the run is identical to PA1."""
     if n < 1:
         raise ValueError("n must be >= 1")
     profile = dict(CHANNEL_PROFILE if profile is None else profile)
-    run_id = f"seed{seed}-n{n}"
+    restart_at = dict(restart_at or {})
+    run_id = f"seed{seed}-n{n}" + "".join(f"-restart-{s}-{i}" for s, i in sorted(restart_at.items()))
     db_path, runs_dir = Path(db_path), Path(runs_dir)
     db_path.parent.mkdir(parents=True, exist_ok=True)
     runs_dir.mkdir(parents=True, exist_ok=True)
@@ -112,6 +116,8 @@ def run_demo(seed: int, n: int, db_path, runs_dir="runs",
 
         for i in range(n):
             for source in SOURCES:
+                if restart_at.get(source) == i:
+                    packer.restart(source)
                 sim.send(packer.pack(source, make_payload(telemetry, source, i)))
                 drain()
         sim.flush()
@@ -132,10 +138,11 @@ def run_demo(seed: int, n: int, db_path, runs_dir="runs",
             "records": len(store.records()),
             "window_size": WINDOW_SIZE,
             "window_state_bytes": store.window.state_size_bytes(),
+            **({"restart_at": restart_at} if restart_at else {}),
             "export_sha256": store.export_sha256(),
         }
 
-    log_path = runs_dir / f"seed{seed}-n{n}.json"
+    log_path = runs_dir / f"{run_id}.json"
     log_path.write_text(json.dumps(log, indent=2, sort_keys=True) + "\n",
                         encoding="utf-8")
     return DemoResult(log, list(packer.send_log), log_path, db_path)
@@ -149,11 +156,21 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--n", type=int, default=1500, help="records per source")
     p.add_argument("--db", default="runs/demo.db")
     p.add_argument("--runs-dir", default="runs")
+    p.add_argument("--restart", action="append", default=[], metavar="SOURCE:I",
+                   help="PA2: restart SOURCE before record I (epoch + 1)")
+    p.add_argument("--gaps", action="store_true",
+                   help="PA2: also write the C7 gap report <run_id>-gaps.json")
     args = p.parse_args(argv)
     if args.n < 1:
         p.error("--n must be at least 1")
+    restart_at: dict[str, int] = {}
+    for item in args.restart:
+        src, _, idx = item.rpartition(":")
+        if src not in SOURCES or not idx.isdigit():
+            p.error(f"--restart expects SOURCE:I with SOURCE in {SOURCES}")
+        restart_at[src] = int(idx)
 
-    result = run_demo(args.seed, args.n, args.db, args.runs_dir)
+    result = run_demo(args.seed, args.n, args.db, args.runs_dir, restart_at=restart_at)
     log = result.log
     print(f"run {log['run_id']}  (commit {log['git_commit'][:12]}, "
           f"Python {log['python_version']})")
@@ -162,6 +179,19 @@ def main(argv: list[str] | None = None) -> int:
     print("reasons:  " + ", ".join(f"{k}={v}" for k, v in sorted(log["reasons"].items())))
     print(f"records {log['records']}, export sha256 {log['export_sha256']}")
     print(f"run log: {result.log_path}   database: {result.db_path}")
+    if args.gaps:
+        from .gap_analyzer import analyze
+        from .gap_reader import read_snapshot
+        snap = read_snapshot(result.db_path)
+        report = analyze(snap.records, snap.too_old, window=WINDOW_SIZE)
+        gaps_path = result.log_path.with_name(result.log_path.stem + "-gaps.json")
+        gaps_path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n",
+                             encoding="utf-8")
+        for src, rep in report["sources"].items():
+            print(f"gaps {src}: lost {rep['lost']}, pending {rep['pending']}, "
+                  f"expected {rep['expected']}, loss ratio {rep['loss_ratio']}, "
+                  f"epochs {[e['epoch'] for e in rep['epochs']]}")
+        print(f"gap report: {gaps_path}")
     return 0
 
 

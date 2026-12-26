@@ -3,6 +3,7 @@
     GET /records
     GET /records/{source}/{epoch}/{seq}
     GET /stats
+    GET /gaps[?source=<id>&max_gaps=<1..1000>]     (PA2, C7c: gap report)
 
 route() is a pure mapping (store, method, path) -> (status, body); it only
 reads from the store. serve() / make_server() put it behind http.server.
@@ -12,13 +13,19 @@ from __future__ import annotations
 import json
 import re
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import unquote, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 
+from .gap_analyzer import GapInputError, analyze
+from .gap_reader import read_snapshot
 from .store import Store
 
 _UINT = re.compile(r"[0-9]{1,20}")      # ASCII digits only, no sign
 _EPOCH_LIMIT = 2**32
 _SEQ_LIMIT = 2**64
+
+MAX_GAPS_DEFAULT = 100
+MAX_GAPS_LIMIT = 1000
+_MAX_GAPS = re.compile(r"[0-9]{1,4}")
 
 _NOT_FOUND = (404, {"error": "not found"})
 _NOT_ALLOWED = (405, {"error": "method not allowed", "allow": ["GET"]})
@@ -76,6 +83,8 @@ def _route(store: Store, method: str, path: str) -> tuple[int, dict]:
         kind = "list"
     elif segs == ["stats"]:
         kind = "stats"
+    elif segs == ["gaps"]:
+        kind = "gaps"
     elif len(segs) == 4 and segs[0] == "records":
         kind = "record"
     else:
@@ -86,6 +95,9 @@ def _route(store: Store, method: str, path: str) -> tuple[int, dict]:
 
     if kind == "stats":
         return 200, store.stats()
+
+    if kind == "gaps":
+        return _gaps(store, path)
 
     if kind == "list":
         rows = [_record_json(r) for r in store.records()]
@@ -101,6 +113,36 @@ def _route(store: Store, method: str, path: str) -> tuple[int, dict]:
     if row is None:
         return 404, {"error": "record not found"}
     return 200, _record_json(row)
+
+
+def _gaps(store: Store, path: str) -> tuple[int, dict]:
+    """C7c: validate the query (FR-10), read a snapshot (C7a), analyse it (C7b)."""
+    query = parse_qs(urlsplit(path).query, keep_blank_values=True)
+    max_gaps = MAX_GAPS_DEFAULT
+    if "max_gaps" in query:
+        values = query["max_gaps"]
+        if len(values) != 1 or _MAX_GAPS.fullmatch(values[0]) is None \
+                or not 1 <= int(values[0]) <= MAX_GAPS_LIMIT:
+            return 400, {"error": f"max_gaps must be an integer 1..{MAX_GAPS_LIMIT}"}
+        max_gaps = int(values[0])
+    source = None
+    if "source" in query:
+        if len(query["source"]) != 1:
+            return 400, {"error": "source must be given once"}
+        source = query["source"][0]
+    if store.path == ":memory:":
+        return 503, {"error": "gap report needs a database file"}
+    snap = read_snapshot(store.path)
+    window = store.window.size if store.window is not None else 64
+    try:
+        report = analyze(snap.records, snap.too_old, window=window, max_gaps=max_gaps)
+    except GapInputError as exc:          # fail closed: no partial report (FR-9)
+        return 500, {"error": "invalid stored record", "detail": str(exc)}
+    if source is not None:
+        if source not in report["sources"]:
+            return 404, {"error": "no stored records for this source"}
+        report["sources"] = {source: report["sources"][source]}
+    return 200, report
 
 
 # ------------------------------------------------------------------ server
