@@ -5,12 +5,14 @@
 
 Input file format (JSON): {"window": 64, "records": [[source, epoch, seq], ...],
 "too_old": [[source, epoch, seq], ...]}; "window" and "too_old" are optional.
-Exit codes: 0 report printed, 1 invalid stored data (GapInputError), 2 usage error.
+Exit codes: 0 report printed, 1 invalid stored data (GapInputError), 2 usage or unreadable
+input (including a file that is not a receiver database), 3 unknown --source.
 """
 from __future__ import annotations
 
 import argparse
 import json
+import sqlite3
 import sys
 
 from .gap_analyzer import GapInputError, analyze
@@ -40,7 +42,7 @@ def main(argv: list[str] | None = None) -> int:
             too_old = [tuple(r) for r in data.get("too_old", [])]
             if window is None:
                 window = data.get("window", 64)
-    except (OSError, ValueError, KeyError, TypeError) as exc:
+    except (OSError, ValueError, KeyError, TypeError, sqlite3.Error) as exc:
         p.error(f"cannot read input: {exc}")
     try:
         report = analyze(records, too_old, window=64 if window is None else window,
@@ -53,7 +55,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.source is not None:
         if args.source not in report["sources"]:
             print(f"no stored records for source {args.source!r}", file=sys.stderr)
-            return 1
+            return 3
         report["sources"] = {args.source: report["sources"][args.source]}
     print(json.dumps(report, indent=2, sort_keys=True))
     return 0

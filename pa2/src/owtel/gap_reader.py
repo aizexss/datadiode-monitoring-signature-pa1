@@ -31,7 +31,13 @@ def _connect_ro(db_path: str | Path) -> sqlite3.Connection:
     path = Path(db_path)
     if not path.is_file():
         raise FileNotFoundError(f"receiver database not found: {path}")
-    return sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)
+    resolved = path.resolve()
+    uri = resolved.as_uri()
+    if uri.startswith("file://") and not uri.startswith("file:///"):
+        # Windows UNC path (\\server\share\db): SQLite rejects a URI authority, so the
+        # host goes into the path instead (file:////server/share/db). Not tested on Windows.
+        uri = "file:////" + uri[len("file://"):]
+    return sqlite3.connect(uri + "?mode=ro", uri=True)
 
 
 def read_snapshot(db_path: str | Path) -> Snapshot:

@@ -74,7 +74,7 @@ def test_ac08_huge_jump():
     e = epoch_of(analyze(rows(0, TOP)))
     elapsed = time.perf_counter() - t0
     assert gaps(e) == [(1, TOP - 64, TOP - 64, LOST), (TOP - 63, TOP - 1, 63, PENDING)]
-    assert [g["suspicious"] for g in e["gaps"]] == [True, False]
+    assert [g["suspicious"] for g in e["gaps"]] == [True, True]   # one missing range (FR-7, D2)
     assert (e["lost"], e["pending"]) == (2 ** 64 - 65, 63)
     assert elapsed < 1.0
 
@@ -131,6 +131,27 @@ def test_empty_input_gives_empty_report():
     assert analyze([])["sources"] == {}
 
 
-def test_missing_epochs_bounded():
-    s = analyze(rows(0, epoch=0) + rows(0, epoch=2 ** 32 - 1), max_gaps=5)["sources"][S]
-    assert s["missing_epochs"] == [1, 2, 3, 4, 5]
+def test_ac06b_missing_epochs_bounded_with_exact_total():
+    s = analyze(rows(0, epoch=0) + rows(0, epoch=2 ** 32 - 1), max_gaps=3)["sources"][S]
+    assert s["missing_epochs"] == [1, 2, 3]
+    assert s["missing_epochs_total"] == 2 ** 32 - 2 and s["missing_epochs_truncated"] is True
+
+
+def test_ac06_total_without_truncation():
+    s = analyze(rows(range(0, 5), epoch=1) + rows(range(0, 5), epoch=3))["sources"][S]
+    assert (s["missing_epochs_total"], s["missing_epochs_truncated"]) == (1, False)
+
+
+def test_ac08b_jump_alert_boundary():
+    # missing range of exactly jump_alert values: not suspicious; one more: suspicious
+    e = epoch_of(analyze(rows(0, 4097)))                       # missing 1..4096 = 4096 values
+    assert {g["suspicious"] for g in e["gaps"]} == {False}
+    e = epoch_of(analyze(rows(0, 4098)))                       # 4097 values
+    assert {g["suspicious"] for g in e["gaps"]} == {True}
+
+
+def test_ac08b_suspicious_decided_before_split():
+    # D2: 4101 missing values split into LOST 4038 + PENDING 63; both belong to one range
+    e = epoch_of(analyze(rows(0, 4102)))
+    assert [(g["count"], g["state"], g["suspicious"]) for g in e["gaps"]] == [
+        (4038, LOST, True), (63, PENDING, True)]

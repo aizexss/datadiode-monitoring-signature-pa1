@@ -197,3 +197,98 @@ def test_in_memory_store_gives_503():
     with Store(":memory:", "mem") as st:
         status, body = call(st, "/gaps")
     assert status == 503 and "database file" in body["error"]
+
+
+
+def test_t1_unverified_too_old_label_is_ignored(tmp_path):
+    """T1 (reader filter): a TOO_OLD log entry whose label is not the verified source id is not
+    used, so a forged identifier cannot become a 'too old arrival'."""
+    db = tmp_path / "t1b.db"
+    with Store(str(db), "t1b") as st:
+        pass
+    conn = sqlite3.connect(db)
+    off = 2 ** 63
+    conn.executemany(
+        "INSERT INTO records (source, epoch, seq, payload, payload_sha256, received_at, run_id)"
+        " VALUES ('S', 1, ?, x'00', 'h', 0, 'x')", [(q - off,) for q in (0, 1, 3, 100)])
+    conn.executemany(
+        "INSERT INTO decision_log (run_id, received_at, verdict, reason, frame_sha256, source,"
+        " epoch, seq, payload_sha256, source_label) VALUES ('x', 0, 'QUARANTINE', 'TOO_OLD',"
+        " 'f', 'S', 1, ?, NULL, ?)", [(2 - off, "S (unverified)"), (2 - off, "OTHER")])
+    conn.commit()
+    conn.close()
+    snap = read_snapshot(db)
+    assert snap.too_old == []
+    conn = sqlite3.connect(db)
+    conn.execute("INSERT INTO decision_log (run_id, received_at, verdict, reason, frame_sha256,"
+                 " source, epoch, seq, payload_sha256, source_label) VALUES ('x', 0,"
+                 " 'QUARANTINE', 'TOO_OLD', 'f', 'S', 1, ?, NULL, 'S')", (2 - off,))
+    conn.commit()
+    conn.close()
+    assert read_snapshot(db).too_old == [("S", 1, 2)]
+
+
+def test_t3_unusual_source_text_is_harmless(runs):
+    """T3: SQL-like or odd source text is only compared with report keys."""
+    db = runs["plain"].db_path
+    before = file_sha(db)
+    with Store(str(db), "api") as st:
+        for q in ("source=%27%3B%20DROP%20TABLE%20records%3B--", "source=%00", "source=" + "A" * 5000):
+            assert call(st, "/gaps?" + q)[0] == 404
+        assert call(st, "/gaps")[0] == 200
+    assert file_sha(db) == before
+
+
+def test_t6_injected_replay_of_older_epoch_does_not_fill_gap(tmp_path):
+    """T6: an authentic epoch-1 frame replayed after the sender moved to epoch 2 is rejected
+    as TOO_OLD by C6; C7 keeps the seq LOST and counts one too-old arrival."""
+    from owtel.frame import build_unsigned
+    from owtel.rx_verify import verify
+    key = demo.derive_key(42, "BOILER-01")
+    pub = {"BOILER-01": key.public_key()}
+
+    def frame(epoch, seq):
+        u = build_unsigned("BOILER-01", epoch, seq, seq, b"{}")
+        return u + key.sign(u)
+
+    captured = frame(1, 2)                       # recorded by an attacker, withheld
+    db = tmp_path / "t6.db"
+    with Store(str(db), "t6", window_path=str(db) + ".w") as st:
+        t = 0
+        for e, q in [(1, 0), (1, 1), (1, 3), (2, 0), (2, 1)]:
+            st.apply(verify(frame(e, q), pub), t)
+            t += 1
+        assert st.apply(verify(captured, pub), t) == "QUARANTINE"      # replay rejected
+    snap = read_snapshot(db)
+    rep = analyze(snap.records, snap.too_old)["sources"]["BOILER-01"]
+    old = rep["epochs"][0]
+    assert [(g["first"], g["last"], g["state"]) for g in old["gaps"]] == [(2, 2, LOST)]
+    assert old["too_old_arrivals"] == 1
+
+
+def test_t8_window_is_explicit_and_echoed(runs):
+    """T8: W used by /gaps is the configured receiver window and is echoed in the report;
+    a different W changes the states, which is why it must be configured, not guessed."""
+    with Store(str(runs["plain"].db_path), "api") as st:
+        s64, r64 = route(st, "GET", "/gaps", gap_window=64)
+        s8, r8 = route(st, "GET", "/gaps", gap_window=8)
+        sd, rd = route(st, "GET", "/gaps")
+    assert (s64, s8, sd) == (200, 200, 200)
+    assert (r64["window"], r8["window"], rd["window"]) == (64, 8, 64)
+    p64 = r64["sources"]["BOILER-01"]["pending"]
+    p8 = r8["sources"]["BOILER-01"]["pending"]
+    assert p8 < p64
+
+
+def test_ac12_tampered_store_gives_500(tmp_path):
+    """FR-10: invalid stored data -> 500 (same path as T5, listed under AC-12)."""
+    db = tmp_path / "ac12.db"
+    with Store(str(db), "x") as st:
+        pass
+    conn = sqlite3.connect(db)
+    conn.execute("INSERT INTO records (source, epoch, seq, payload, payload_sha256, received_at,"
+                 " run_id) VALUES ('S', 99999999999, 0, x'00', 'h', 0, 'x')")
+    conn.commit()
+    conn.close()
+    with Store(str(db), "x") as st:
+        assert call(st, "/gaps")[0] == 500

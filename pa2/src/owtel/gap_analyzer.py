@@ -89,6 +89,8 @@ def _epoch_report(epoch: int, seqs: list[int], late: set[int], latest: bool,
     gaps: list[dict] = []
     total = lost = pending = 0
     for first, last in _missing_ranges(seqs):
+        # FR-7 is decided on the whole missing range, before the split at H - W (D2).
+        suspicious = last - first + 1 > jump_alert
         for a, b, state in _split(first, last, threshold):
             count = b - a + 1
             total += 1
@@ -98,7 +100,7 @@ def _epoch_report(epoch: int, seqs: list[int], late: set[int], latest: bool,
                 pending += count
             if len(gaps) < max_gaps:                       # FR-8, NFR-3
                 gaps.append({"first": a, "last": b, "count": count, "state": state,
-                             "suspicious": count > jump_alert})       # FR-7
+                             "suspicious": suspicious})               # FR-7
     too_old_arrivals = sum(1 for s in late if s <= high and s not in stored)   # FR-6
     return {
         "epoch": epoch,
@@ -145,22 +147,27 @@ def analyze(records: Iterable[tuple[str, int, int]],
         lost = sum(r["lost"] for r in reports)
         expected = sum(r["expected"] for r in reports)
         present = set(epochs)
+        listed, absent_total = _missing_epochs(present, max_gaps)
         sources[source] = {
             "lost": lost,
             "pending": sum(r["pending"] for r in reports),
             "expected": expected,
             "loss_ratio": round(lost / expected, 6),
-            "missing_epochs": _missing_epochs_bounded(present, max_gaps),   # FR-5
+            "missing_epochs": listed,                                       # FR-5
+            "missing_epochs_total": absent_total,
+            "missing_epochs_truncated": absent_total > len(listed),
             "epochs": reports,
         }
     return {"window": window, "max_gaps": max_gaps, "jump_alert": jump_alert,
             "sources": sources}
 
 
-def _missing_epochs_bounded(present: set[int], limit: int) -> list[int]:
-    """Lowest `limit` absent epochs between min and max present, without enumerating 2^32."""
-    out: list[int] = []
+def _missing_epochs(present: set[int], limit: int) -> tuple[list[int], int]:
+    """Lowest `limit` absent epochs between min and max present, and the exact number of
+    absent epochs, without enumerating up to 2^32 values (FR-5)."""
     ordered = sorted(present)
+    total = ordered[-1] - ordered[0] + 1 - len(ordered)
+    out: list[int] = []
     for a, b in zip(ordered, ordered[1:]):
         e = a + 1
         while e < b and len(out) < limit:
@@ -168,4 +175,4 @@ def _missing_epochs_bounded(present: set[int], limit: int) -> list[int]:
             e += 1
         if len(out) >= limit:
             break
-    return out
+    return out, total

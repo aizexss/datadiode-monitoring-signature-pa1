@@ -42,15 +42,33 @@ def test_example_ac08_and_ac07(capsys):
 
 
 def test_example_invalid_row(capsys):
-    code, out, err = run(capsys, "--input", str(EX / "ac11_invalid_row.json"))
+    code, out, err = run(capsys, "--input", str(EX / "ac11a_negative_seq.json"))
     assert code == 1 and out == "" and "row #2" in err
 
 
 def test_unknown_source_and_bad_usage(capsys):
     code, _, err = run(capsys, "--input", str(EX / "ac02_final_gap.json"), "--source", "NOPE")
-    assert code == 1 and "NOPE" in err
+    assert code == 3 and "NOPE" in err
     with pytest.raises(SystemExit) as exc:
         main(["--input", str(EX / "ac02_final_gap.json"), "--max-gaps", "0"])
     assert exc.value.code == 2
     with pytest.raises(SystemExit):
         main(["--input", str(EX / "missing.json")])
+
+
+def test_not_a_database_is_a_usage_error(tmp_path, capsys):
+    bad = tmp_path / "not_a_db.sqlite"
+    bad.write_text("hello", encoding="utf-8")
+    empty = tmp_path / "empty.sqlite"
+    empty.write_bytes(b"")
+    for f in (bad, empty):
+        with pytest.raises(SystemExit) as exc:
+            main(["--db", str(f)])
+        assert exc.value.code == 2
+    assert "cannot read input" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("name", sorted(p.name for p in EX.glob("ac*.json")))
+def test_every_example_runs(capsys, name):
+    code, _, _ = run(capsys, "--input", str(EX / name))
+    assert code == (1 if name.startswith("ac11") else 0)

@@ -23,6 +23,7 @@ _UINT = re.compile(r"[0-9]{1,20}")      # ASCII digits only, no sign
 _EPOCH_LIMIT = 2**32
 _SEQ_LIMIT = 2**64
 
+DEFAULT_WINDOW = 64            # receiver replay window of the project (run_demo.WINDOW_SIZE)
 MAX_GAPS_DEFAULT = 100
 MAX_GAPS_LIMIT = 1000
 _MAX_GAPS = re.compile(r"[0-9]{1,4}")
@@ -66,15 +67,16 @@ def _segments(path: str) -> list[str] | None:
     return p[1:].split("/")
 
 
-def route(store: Store, method: str, path: str) -> tuple[int, dict]:
+def route(store: Store, method: str, path: str, gap_window: int | None = None) -> tuple[int, dict]:
     """Map a request to (status, JSON-able dict). Never raises."""
     try:
-        return _route(store, method, path)
+        return _route(store, method, path, gap_window)
     except Exception:
         return 500, {"error": "internal error"}
 
 
-def _route(store: Store, method: str, path: str) -> tuple[int, dict]:
+def _route(store: Store, method: str, path: str,
+           gap_window: int | None = None) -> tuple[int, dict]:
     segs = _segments(path)
     if segs is None:
         return _NOT_FOUND
@@ -97,7 +99,7 @@ def _route(store: Store, method: str, path: str) -> tuple[int, dict]:
         return 200, store.stats()
 
     if kind == "gaps":
-        return _gaps(store, path)
+        return _gaps(store, path, gap_window)
 
     if kind == "list":
         rows = [_record_json(r) for r in store.records()]
@@ -115,7 +117,7 @@ def _route(store: Store, method: str, path: str) -> tuple[int, dict]:
     return 200, _record_json(row)
 
 
-def _gaps(store: Store, path: str) -> tuple[int, dict]:
+def _gaps(store: Store, path: str, gap_window: int | None = None) -> tuple[int, dict]:
     """C7c: validate the query (FR-10), read a snapshot (C7a), analyse it (C7b)."""
     query = parse_qs(urlsplit(path).query, keep_blank_values=True)
     max_gaps = MAX_GAPS_DEFAULT
@@ -133,7 +135,14 @@ def _gaps(store: Store, path: str) -> tuple[int, dict]:
     if store.path == ":memory:":
         return 503, {"error": "gap report needs a database file"}
     snap = read_snapshot(store.path)
-    window = store.window.size if store.window is not None else 64
+    # W must equal the receiver's replay window (FR-2, threat T8): an explicit server setting
+    # wins; otherwise the store's own window; otherwise the project default 64.
+    if gap_window is not None:
+        window = gap_window
+    elif store.window is not None:
+        window = store.window.size
+    else:
+        window = DEFAULT_WINDOW
     try:
         report = analyze(snap.records, snap.too_old, window=window, max_gaps=max_gaps)
     except GapInputError as exc:          # fail closed: no partial report (FR-9)
@@ -151,7 +160,8 @@ class _Handler(BaseHTTPRequestHandler):
     server_version = "owtel-api/1"
 
     def _handle(self, method: str) -> None:
-        status, body = route(self.server.store, method, self.path)
+        status, body = route(self.server.store, method, self.path,
+                             getattr(self.server, "gap_window", None))
         data = json.dumps(body, sort_keys=True).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -175,17 +185,22 @@ class _Handler(BaseHTTPRequestHandler):
 
 
 def make_server(store: Store, host: str = "127.0.0.1",
-                port: int = 8000) -> ThreadingHTTPServer:
-    """Return an unstarted server. Use port 0 to let the OS pick a free port."""
+                port: int = 8000, gap_window: int | None = None) -> ThreadingHTTPServer:
+    """Return an unstarted server. Use port 0 to let the OS pick a free port.
+
+    gap_window (PA2): replay window W used by GET /gaps; set it to the receiver's W.
+    """
     server = ThreadingHTTPServer((host, port), _Handler)
     server.daemon_threads = True
     server.store = store
+    server.gap_window = gap_window
     return server
 
 
-def serve(store: Store, host: str = "127.0.0.1", port: int = 8000) -> None:
+def serve(store: Store, host: str = "127.0.0.1", port: int = 8000,
+          gap_window: int | None = None) -> None:
     """Serve the read-only API until interrupted."""
-    server = make_server(store, host, port)
+    server = make_server(store, host, port, gap_window)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

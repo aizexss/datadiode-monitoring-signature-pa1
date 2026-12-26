@@ -10,6 +10,7 @@ import hashlib
 import json
 import platform
 import random
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -84,9 +85,14 @@ def main() -> int:
            "expected": s["expected"], "loss_ratio": s["loss_ratio"]})
     # AC-06
     s = analyze(rows(range(0, 5), epoch=1) + rows(range(0, 5), epoch=3))["sources"][S]
-    check("AC-06 Missing epoch", "epoch 1: 0..4; epoch 3: 0..4",
-          {"missing_epochs": [2], "expected": 10, "lost": 0},
-          {"missing_epochs": s["missing_epochs"], "expected": s["expected"], "lost": s["lost"]})
+    s2 = analyze(rows(0, epoch=0) + rows(0, epoch=2 ** 32 - 1), max_gaps=3)["sources"][S]
+    check("AC-06 Missing epoch", "(a) epoch 1: 0..4; epoch 3: 0..4; (b) epochs 0 and 2^32-1, max_gaps 3",
+          {"a_missing_epochs": [2], "a_total": 1, "a_expected": 10, "a_lost": 0,
+           "b_missing_epochs": [1, 2, 3], "b_total": 2 ** 32 - 2, "b_truncated": True},
+          {"a_missing_epochs": s["missing_epochs"], "a_total": s["missing_epochs_total"],
+           "a_expected": s["expected"], "a_lost": s["lost"],
+           "b_missing_epochs": s2["missing_epochs"], "b_total": s2["missing_epochs_total"],
+           "b_truncated": s2["missing_epochs_truncated"]})
     # AC-07
     e = ep(analyze(rows(range(0, 3), range(4, 81)), too_old=[(S, 1, 3)]))
     check("AC-07 Arrived too late", "records 0..2, 4..80; TOO_OLD (S,1,3)",
@@ -96,11 +102,15 @@ def main() -> int:
     t0 = time.perf_counter()
     e = ep(analyze(rows(0, TOP)))
     dt = time.perf_counter() - t0
-    check("AC-08 Huge jump", "records 0 and 2^64-1",
+    b4096 = {x["suspicious"] for x in ep(analyze(rows(0, 4097)))["gaps"]}
+    b4097 = {x["suspicious"] for x in ep(analyze(rows(0, 4098)))["gaps"]}
+    check("AC-08 Huge jump", "(a) records 0 and 2^64-1; (b) missing ranges of 4096 and 4097 values, jump_alert 4096",
           {"gaps": [[1, TOP - 64, TOP - 64, "LOST"], [TOP - 63, TOP - 1, 63, "PENDING"]],
-           "suspicious": [True, False], "lost": 2 ** 64 - 65, "pending": 63, "under_1s": True},
+           "suspicious": [True, True], "lost": 2 ** 64 - 65, "pending": 63, "under_1s": True,
+           "b_4096_suspicious": [False], "b_4097_suspicious": [True]},
           {"gaps": g(e), "suspicious": [x["suspicious"] for x in e["gaps"]],
-           "lost": e["lost"], "pending": e["pending"], "under_1s": dt < 1.0})
+           "lost": e["lost"], "pending": e["pending"], "under_1s": dt < 1.0,
+           "b_4096_suspicious": sorted(b4096), "b_4097_suspicious": sorted(b4097)})
     # AC-09
     e = ep(analyze(rows(range(0, 4001, 2)), max_gaps=100))
     check("AC-09 Bounded output", "records 0,2,...,4000; max_gaps 100",
@@ -150,13 +160,29 @@ def main() -> int:
             "/gaps?max_gaps=abc", "/gaps?max_gaps=1001")}
         codes["POST /gaps"] = route(st, "POST", "/gaps")[0]
         only = list(route(st, "GET", "/gaps?source=BOILER-01")[1]["sources"])
+        everything = sorted(route(st, "GET", "/gaps")[1]["sources"])
+    bad_db = tmp / "tampered.db"
+    with Store(str(bad_db), "verify"):
+        pass
+    conn = sqlite3.connect(bad_db)
+    conn.execute("INSERT INTO records (source, epoch, seq, payload, payload_sha256, received_at,"
+                 " run_id) VALUES ('S', 1, 'oops', x'00', 'h', 0, 'x')")
+    conn.commit()
+    conn.close()
+    with Store(str(bad_db), "verify") as st:
+        codes["/gaps on tampered DB"] = route(st, "GET", "/gaps")[0]
     check("AC-12 API", "demo database (seed 42, n 1500)",
           {"/gaps": 200, "/gaps?source=BOILER-01": 200, "/gaps?source=NOPE": 404,
            "/gaps?max_gaps=0": 400, "/gaps?max_gaps=abc": 400, "/gaps?max_gaps=1001": 400,
-           "POST /gaps": 405, "filtered_sources": ["BOILER-01"]},
-          {**codes, "filtered_sources": only})
+           "POST /gaps": 405, "/gaps on tampered DB": 500,
+           "all_sources": ["BOILER-01", "TURBINE-01"], "filtered_sources": ["BOILER-01"]},
+          {**codes, "all_sources": everything, "filtered_sources": only})
     # AC-13
     gt = {}
+    t0 = time.perf_counter()
+    snap0 = read_snapshot(plain.db_path)
+    analyze(snap0.records, snap0.too_old, window=demo.WINDOW_SIZE)
+    demo_report_ms = round((time.perf_counter() - t0) * 1000, 1)
     for name, res in (("plain", plain), ("restart BOILER-01:750", restart)):
         snap = read_snapshot(res.db_path)
         rep = analyze(snap.records, snap.too_old, window=demo.WINDOW_SIZE, max_gaps=10_000)
@@ -188,7 +214,8 @@ def main() -> int:
                     "undetectable_tail": undetectable_tail, "too_old_entries": len(snap.too_old)}
     check("AC-13 Ground truth", "demo seed 42 n 1500, and with BOILER-01 restart before record 750; "
           "send log as truth",
-          {k: True for k in gt}, {k: v["sets_equal"] for k, v in gt.items()})
+          {**{k: True for k in gt}, "demo_report_under_1s": True},
+          {**{k: v["sets_equal"] for k, v in gt.items()}, "demo_report_under_1s": demo_report_ms < 1000})
     # AC-14
     pytest_out = subprocess.run([sys.executable, "-m", "pytest", "-q", "tests/proto", "tests/dev",
                                  "tests/eval", "-p", "no:cacheprovider"],
@@ -213,7 +240,7 @@ def main() -> int:
     meta = {"commit": commit, "python": platform.python_version(), "platform": platform.system(),
             "seconds": round(time.perf_counter() - t_start, 1),
             "passed": sum(r["status"] == "PASS" for r in results), "total": len(results),
-            "ground_truth": gt,
+            "ground_truth": gt, "demo_report_ms": demo_report_ms,
             "demo_plain": {k: plain.log[k] for k in ("frames_sent", "records", "export_sha256")},
             "demo_restart": {k: restart.log[k] for k in ("frames_sent", "records", "export_sha256",
                                                          "verdicts")}}
@@ -227,7 +254,8 @@ def main() -> int:
 
     lines = ["# PA2 verification results (AC-01…AC-14)", "",
              f"Generated by `python results/verify_ac.py` — commit `{commit}`, Python {meta['python']}, "
-             f"{meta['platform']}; {meta['passed']}/{meta['total']} PASS in {meta['seconds']} s.", "",
+             f"{meta['platform']}; {meta['passed']}/{meta['total']} PASS in {meta['seconds']} s. "
+             f"Gap report on the demo database (read + analyse, NFR-2): {demo_report_ms} ms.", "",
              "| Criterion | Input | Expected | Actual | Status |", "|---|---|---|---|---|"]
     for r in results:
         lines.append(f"| {r['ac']} | {r['input']} | `{short(r['expected'])}` | `{short(r['actual'])}` | "
