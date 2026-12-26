@@ -1,0 +1,6 @@
+PA1 demo seed 42, n 1500 (export sha256 19b35d6b5d26635ab959977b6822c9815da4466d53c71ba243552494647665f6)
+frames sent 3000, records stored 2720
+missing records 280: CORRUPT (quarantined, no clean copy) 125, DROP 155
+  BOILER-01: 138 missing, first [0, 15, 24, 46, 57, 61, 69, 83]
+  TURBINE-01: 142 missing, first [27, 32, 69, 78, 79, 95, 98, 99]
+The receiver's /stats shows none of this: only counts of accepted and rejected frames.
