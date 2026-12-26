@@ -190,3 +190,10 @@ def test_t7_server_binds_loopback_by_default(runs):
             assert server.server_address[0] == "127.0.0.1"
         finally:
             server.server_close()
+
+
+def test_in_memory_store_gives_503():
+    """Spec §8: /gaps needs a database file (C7a opens its own read-only connection)."""
+    with Store(":memory:", "mem") as st:
+        status, body = call(st, "/gaps")
+    assert status == 503 and "database file" in body["error"]

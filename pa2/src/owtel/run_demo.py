@@ -2,7 +2,8 @@
 
     python -m owtel.run_demo --seed 42 --n 1500 --db runs/demo.db
 
-Writes <runs-dir>/seed<seed>-n<n>.json. An existing database file at --db is
+Writes <runs-dir>/<run_id>.json (run_id = seed<seed>-n<n>[-restart-<source>-<i>]).
+PA2 options: --restart SOURCE:I (sender restart), --gaps (C7 gap report <run_id>-gaps.json). An existing database file at --db is
 deleted first, so every run starts from an empty database (needed for AC-09).
 """
 from __future__ import annotations
