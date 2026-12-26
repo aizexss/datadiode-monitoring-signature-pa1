@@ -1,0 +1,58 @@
+# ADR-001. Structure of the gap-accounting module C7
+
+- Status: accepted (2026-12-26)
+- Context documents: `docs/specification.md` (FR-1…FR-10, NFR-1…NFR-4)
+
+## Problem
+
+The receiver must report which sequence numbers are missing per source and epoch, and whether each
+gap is still pending or already lost (FR-1, FR-2). Where should this logic live, and where does it
+get its data from? The PA1 receive path (C3 verify → C4 store with C6 replay window) is finished and
+verified (193 tests, demo export hash fixed), and it is the security-critical part of the system.
+
+## Options
+
+**Option A. Incremental tracker inside the receive path.** A `GapTracker` object is called by
+`Store.apply()` after every FORWARD (like C6 `ReplayWindow`). It keeps per source and epoch the
+highest seq and an ordered set of open gap ranges, updates them in O(log g) per frame, saves its
+state to a file next to the window state, and `GET /gaps` returns the current state.
+
+**Option B. Separate read-side component.** C7 is split into
+(1) `GapReader`: opens the receiver database **read-only** and returns record identifiers and
+authentic `TOO_OLD` rejections;
+(2) `GapAnalyzer`: a pure function `analyze(records, too_old, W, …) → report` with no I/O;
+(3) the `/gaps` route of the read-only API, which validates query parameters and calls (1) and (2).
+The report is computed on request from the database snapshot; nothing is stored.
+
+## Comparison criteria (from the requirements)
+
+| Criterion | Option A: tracker in the receive path | Option B: read-side reader + pure analyzer |
+|---|---|---|
+| NFR-4: PA1 receive path unchanged | Changes `Store.apply()` and adds a second state file; a fault in the tracker can stop or slow the receiver; PA1 checks must be re-argued | No line of the receive path changes; C7 only reads, through a read-only SQLite connection |
+| NFR-1: reproducibility (same snapshot → same report) | The state depends on arrival order and on the saved file; after a crash the state file and the database can disagree | The report is a function of the snapshot only; row order is irrelevant (sorting) |
+| Survives a receiver restart | Needs its own save/load, checksum and rebuild path (as C6 did in PA1) | Nothing to restore: the database is the single source of truth |
+| Verification of the rules (AC-01…AC-11) | Tests must drive `Store.apply()` with signed frames or a mock store | Rules are checked on small in-memory lists, no database, no keys |
+| Trust boundary | Tracker runs inside the receive path and sees every FORWARD, including future code paths | Reader only sees what is already stored (authenticated, accepted); it cannot write |
+| Cost per report | O(1) — state is ready | O(N log N) for N stored records (≈ 10 ms for 3 000 records); NFR-2 allows < 1 s |
+| Real-time alerts (push when a gap becomes LOST) | Natural: the tracker sees the transition | Not available; the operator polls `/gaps` |
+| Implementation effort | One component, but persistence and rebuild logic | Three small components and a row format between reader and analyzer |
+
+## Decision
+
+**Option B.** The deciding criteria are NFR-4 and NFR-1: the PA1 receive path stays byte-for-byte
+the same and keeps its verified behaviour, and the report is a pure function of a database
+snapshot, so every acceptance check is a deterministic test on a small list. The extra cost per
+report is within NFR-2 for the project's data volume.
+
+## Consequences
+
+- Benefit: C7 cannot change verdicts, records or the export; a defect in C7 can at worst produce a
+  wrong or failed report, never a lost or forged record. Rules are testable without network or keys.
+- Accepted limitation: each report re-reads the identifiers of all stored records
+  (O(N log N)); there are no push alerts; the report is a snapshot.
+- Option A becomes preferable if (a) the receiver applies retention and deletes old records
+  (a read-side report would then show deleted records as missing), (b) the database grows so large
+  that a full scan per request breaks NFR-2, or (c) operators need an alarm at the moment a gap
+  becomes LOST.
+- Mapping to code: `src/owtel/gap_reader.py` (GapReader), `src/owtel/gap_analyzer.py`
+  (GapAnalyzer), `src/owtel/api.py` route `/gaps` (see `docs/architecture.md`).
