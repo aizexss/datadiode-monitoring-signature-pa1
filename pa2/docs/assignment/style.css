@@ -61,3 +61,8 @@ figure{break-inside:avoid}
 .assess table{table-layout:fixed;width:100%}
 .assess td,.assess th{white-space:normal !important}
 .assess col:nth-child(1){width:18% !important} .assess col:nth-child(2){width:18% !important} .assess col:nth-child(3){width:42% !important} .assess col:nth-child(4){width:22% !important}
+.figschem{margin:10px 0;text-align:center;break-inside:avoid}
+.figschem img{width:100%}
+.figschem figcaption{font-size:9pt;color:#444}
+td,th{white-space:normal !important}
+colgroup col{width:auto !important}

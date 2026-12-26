@@ -1,204 +1,196 @@
 <header>
 <p class="tp-course" style="text-align:left;margin-bottom:4px">AI-Assisted Software Development · Practical Assignment 2 · Aibar Ibragimov, SSE-2601M</p>
 <h1 class="title">Duplicate Detection and Authenticity Verification of Telemetry at the Receiving Side of a One-Way Channel</h1>
-<p class="subtitle">Practical Assignment 2, requirement by requirement, for our project. Module C7 “Gap Accounting”.</p>
-<p class="date">Repository: <a href="https://github.com/aizexss/datadiode-monitoring-signature-pa1/tree/main/pa2">github.com/aizexss/datadiode-monitoring-signature-pa1/tree/main/pa2</a> · 26 December 2026 · full report: <code>docs/report/PA2_Report.pdf</code></p>
+<p class="subtitle">Practical Assignment 2, stage by stage, for our project: design part for preliminary review. Module C7 “Gap Accounting”: specification, architecture, threat model, verification method.</p>
+<p class="date">Repository: <a href="https://github.com/aizexss/datadiode-monitoring-signature-pa1/tree/main/pa2">github.com/aizexss/datadiode-monitoring-signature-pa1/tree/main/pa2</a> · 26 December 2026</p>
 </header>
 
-How to read: the document follows the assignment. Every requirement of the assignment is one row: **Requirement** (the assignment's wording, shortened), **Our project** (what was done), **Evidence** (file or commit in `pa2/`, or the report section). ✓ = met. Section 7 maps our work to the five assessment indicators and the “Excellent (90–100)” description.
+How to read: the sections follow the stages of the assignment. Each stage starts with a table **Requirement of the assignment → Our project → Where (file in `pa2/`)**, followed by the content itself. ✓ = covered. The last section maps the work to the five assessment indicators.
 
-**Project in one paragraph.** The PA1 prototype receives signed telemetry of simulated plant components (`BOILER-01`, `TURBINE-01`) at the end of a one-way channel (data diode): it verifies SHA-256 and Ed25519, removes replays with a window of W = 64, stores records in SQLite and serves them through a read-only API. The PA2 module **C7 Gap Accounting** reports, per source and epoch, which sequence numbers never reached the receiver, whether each gap is still *pending* (the replay window can still accept the frame) or *lost* (it never can), and the loss ratio.
+| Report section (assignment §6) | Where it is in this document |
+|---|---|
+| 1. Project and module description: objective, module purpose, PA1 observation | Section 0; Stage 1 |
+| 2. Specification and acceptance criteria: inputs/outputs, FR/NFR, AI clarification example, AC | Section 0; Stages 1–3 |
+| 3. Architecture decision: two options, criteria, justification, consequences, diagram | Stage 4; Stage 5 (Fig. 1) |
+| 4. Threat model: threats, affected components, consequences, security controls | Stage 5 |
+| How the module will be verified | Stage 6 |
 
-## 1. Objective and General Task
+## 0. Objective and General Task
 
-| # | Requirement | Our project | Evidence | |
-|---|---|---|---|---|
-| 1.1 | Continue the PA1 project | `pa2/` starts as a copy of the final PA1 code (`week2/`); PA1 behaviour kept unchanged | commit `3edc171`; AC-14 | ✓ |
-| 1.2 | One module with identifiable inputs | identifiers `(source, epoch, seq)` of stored records; authentic TOO_OLD rejections; W, `max_gaps`, `jump_alert` | `docs/specification.md` §2 | ✓ |
-| 1.3 | … identifiable outputs | JSON gap report: LOST/PENDING ranges, lost, pending, expected, loss ratio, `too_old_arrivals`, `missing_epochs` | spec FR-8; `GET /gaps`; `python -m owtel.gap_report` | ✓ |
-| 1.4 | … and a method of verification | 14 acceptance criteria; comparison with the sender's send log; threat-control tests | `results/verify_ac.py`, `tests/pa2/` | ✓ |
-| 1.5 | Answer the main question: how requirements influence the architecture, and which results show compliance | the rule “LOST exactly when the replay window can no longer accept the frame”, “PA1 path unchanged” (NFR-4) and “same snapshot → same report” (NFR-1) led to option B; AC-01…AC-14 14/14 PASS and AC-13 (exact match with the send log) show compliance | ADR-001; report §6 | ✓ |
+**Module.** The PA1 prototype receives signed telemetry from simulated plant components (`BOILER-01`, `TURBINE-01`) at the end of a one-way channel (data diode). It checks SHA-256 and the Ed25519 signature, removes replays with a window of W = 64, stores verified records in SQLite and serves them through a read-only API. **C7 Gap Accounting** reports, for each source and epoch, which sequence numbers never reached the receiver, whether each gap is still *pending* (the replay window can still accept the frame) or already *lost* (it never can), and the loss ratio.
 
-## 2. Week 3. Specification and Initial Implementation
-
-### Stage 1. Analyze the Prototype Test Results
-
-| # | Requirement | Our project | Evidence | |
-|---|---|---|---|---|
-| S1.1 | Select a PA1 result that helps define the requirements | PA1 demo run, seed 42, n 1 500 | `week2/runs/seed42-n1500.json` (repo root); `pa2/runs/seed42-n1500.json` | ✓ |
-| S1.2 | Describe the input data | 2 sources × 1 500 records; channel drop 5 %, corrupt 5 %, dup 10 %, reorder 10 % (depth 16), forge 5 % | `docs/specification.md` §1 | ✓ |
-| S1.3 | Describe the prototype's actual behaviour | 3 000 sent, 2 720 stored (FORWARD 2 720, DUPLICATE 265, QUARANTINE 316); `/stats` shows only counts; 280 records missing without any signal (155 dropped, 125 corrupted; BOILER-01 138, first is seq 0; TURBINE-01 142) | `results/observation.py` → `results/observation.txt` | ✓ |
-| S1.4 | Describe the decision that must be made | a diode has no retransmission and no feedback: only the receiver can tell which records to recover elsewhere and whether a gap is final | spec §1 | ✓ |
-| S1.5 | Describe module purpose, inputs, outputs | see 1.2–1.3 | spec §2 | ✓ |
-| S1.6 | Functional requirements: operations, results, special cases | FR-1…FR-10; special cases: first frames missing (FR-1), epoch change (FR-2), tail loss (FR-4), missing epochs (FR-5), TOO_OLD (FR-6), huge jump (FR-7), invalid rows (FR-9) | spec §3 | ✓ |
-| S1.7 | Verifiable non-functional requirements (e.g. conditions for reproducibility) | NFR-1 same snapshot → byte-identical report, any row order; NFR-2 < 1 s on the demo DB and for a 2^64 gap; NFR-3 ≤ `max_gaps` ranges; NFR-4 PA1 unchanged (193 tests, export SHA-256 `19b35d6b…`, DB file unchanged) | spec §4 | ✓ |
-| | **Deliverable:** observation + draft specification | | `docs/spec_draft_v0.md`, commit `d146080` | ✓ |
-
-### Stage 2. Clarify the Requirements with an AI Assistant
-
-| # | Requirement | Our project | Evidence | |
-|---|---|---|---|---|
-| S2.1 | Give an AI assistant the module description and draft requirements | Claude Sonnet 5.5, fresh agent without project context | `ai_logs/pa2/clarification_prompt.md` | ✓ |
-| S2.2 | Ask it to identify statements with different interpretations | answer: 8 ambiguities (A1–A8), 3 NFR issues, 14 questions; saved verbatim | `ai_logs/pa2/clarification_response.md` | ✓ |
-| S2.3 | Examine concrete examples for significant ambiguities | e.g. received `0, 1, 3..40`; `3, 4, 5`; `e0: 0,1,2,5..9; e1: 0..9` (table below) | response A1, A3, A4 | ✓ |
-| S2.4 | Decide how the module behaves in our project | all 14 questions decided, each linked to an FR/NFR and an AC | `ai_logs/pa2/decisions.md` | ✓ |
-| S2.5 | Include at least one clarification example in the specification | three examples | spec §5; report §2.1 | ✓ |
-| | **Deliverable:** clarified requirements + example of how the AI discussion informed a decision | | spec §3–5, commit `9bb29be` | ✓ |
-
-| Original statement | Question identified during review | Clarified requirement |
+| Requirement | Our project | |
 |---|---|---|
-| “Late frames must not be reported as lost” | received `0, 1, 3..40`: seq 2 is *lost* if “late” means more than 16 behind the top (reorder bound), *pending* if it means the window (64) can still accept it | FR-2: PENDING while `seq > H − W`; LOST when `seq ≤ H − W` or in an older epoch. Here: seq 2 PENDING, lost 0 |
-| “The module reports the missing sequence numbers” | `3, 4, 5`: 3 missing if counted from 0, none if counted from the first stored; `0, 1000000`: a flat list has 999 999 entries | FR-1 count from seq 0, ranges; FR-4 tail after H unknown; FR-8 at most `max_gaps` ranges, exact counts |
-| “The module handles the new epoch correctly” | `e0: 0,1,2,5..9; e1: 0..9`: 2 lost per epoch, 0 if merged by seq | per-epoch accounting; gaps of older epochs are LOST; absent epochs listed, not counted (FR-5) |
+| Module with identifiable **inputs** | identifiers `(source, epoch, seq)` of verified records; authentic TOO_OLD rejections; parameters W, `max_gaps`, `jump_alert` | ✓ |
+| … identifiable **outputs** | JSON gap report: LOST/PENDING ranges, lost, pending, expected, loss ratio, `too_old_arrivals`, `missing_epochs` | ✓ |
+| … and a **method of verification** | 14 acceptance criteria with exact expected values; comparison with the sender's send log (ground truth); one check per threat control (Stage 6) | ✓ |
+| **Main question:** how do the requirements influence the architecture? | three requirements decide it: the verified receive path must not change (NFR-4), the same data must give the same report (NFR-1), and LOST must mean exactly “the replay window can no longer accept the frame” (FR-2). They lead to a read-only, separate module (Stage 4) | ✓ |
+| … and which results show compliance? | AC-01…AC-14, above all AC-13: the reported gaps must equal the records the sender sent and the receiver does not hold | ✓ |
 
-### Stage 3. Define Acceptance Criteria and Begin Implementation
+## Stage 1. Analyze the Prototype Test Results
 
-| # | Requirement | Our project | Evidence | |
-|---|---|---|---|---|
-| S3.1 | For each significant requirement: conditions of the check and expected result | AC-01…AC-14, each with requirement IDs, input and an exact expected value | spec §6 | ✓ |
-| S3.2 | Normal inputs | AC-01, AC-02, AC-05, AC-07, AC-13 | spec §6 | ✓ |
-| S3.3 | Boundary inputs | AC-03 (`H − W` exactly), AC-04 (seq 0 missing), AC-06 (missing epochs, 2^32 bound), AC-08 (2^64 jump, `jump_alert` 4 096/4 097), AC-09 (2 000 gaps) | spec §6 | ✓ |
-| S3.4 | Invalid inputs | AC-11 (seq −1, 2^64, epoch 2^32, empty source, seq as text, W = 0), AC-12 (bad `max_gaps`, unknown source, POST, tampered DB) | spec §6 | ✓ |
-| S3.5 | Save the specification and its acceptance criteria (before implementation) | committed before any C7 code | commit `9bb29be` (code starts at `764e5d6`) | ✓ |
-| S3.6 | Begin implementation: prepare the input data | prepared input files for AC-01…AC-11 | `examples/` | ✓ |
-| S3.7 | … and complete the main scenario | one source, ranges, LOST/PENDING, ratio; AC-01…AC-04 pass | `src/owtel/gap_analyzer.py`, commit `764e5d6` | ✓ |
-| | **Week 3 deliverables:** specification, AC, clarification example, initial implementation | | as above | ✓ |
+| Requirement of the assignment | Our project | Where | |
+|---|---|---|---|
+| Select a PA1 result that helps define the requirements | PA1 demo run, seed 42, 1 500 records per source | `runs/seed42-n1500.json` | ✓ |
+| Describe the input data | 2 sources × 1 500 records; channel: drop 5 %, corrupt 5 %, duplicate 10 %, reorder 10 % (up to 16 positions), forged 5 % | `docs/specification.md` §1 | ✓ |
+| Describe the actual behaviour of the prototype | see the observation below | `results/observation.txt` | ✓ |
+| Describe the decision that must be made | which data must be recovered by other means, and whether a gap is final or the frame can still arrive | spec §1 | ✓ |
+| Module purpose, inputs, outputs | see Section 0 | spec §2 | ✓ |
+| Functional requirements: operations, results, special cases | FR-1…FR-10 (table below) | spec §3 | ✓ |
+| Verifiable non-functional requirements | NFR-1…NFR-4 (table below) | spec §4 | ✓ |
+| **Deliverable:** observation + draft specification | draft before the AI review | `docs/spec_draft_v0.md` | ✓ |
 
-| Criterion | Input or condition (W = 64) | Expected result |
+**Observation.** 3 000 records were sent, 2 720 were stored (2 720 forwarded, 265 duplicates, 316 quarantined). 280 records never reached the database: 155 were dropped by the channel and 125 were corrupted. The prototype shows only counters; it does not say *which* records are missing. A data diode has no feedback and no retransmission, so only the receiver can tell the operator what is missing.
+
+**Functional requirements (short form).**
+
+| ID | Requirement |
+|---|---|
+| FR-1 | Per source and epoch, count from seq 0 to the highest received seq H; report missing numbers as ranges `[first, last]` |
+| FR-2 | A missing seq is PENDING while `seq > H − W`; LOST when `seq ≤ H − W` or when it belongs to an older epoch |
+| FR-3 | Per epoch and per source: lost, pending, expected = H + 1, loss ratio = lost / expected (6 decimals) |
+| FR-4 | Numbers after H are unknown (tail loss): the report says so and does not count them |
+| FR-5 | Epochs with no records at all are listed, not counted |
+| FR-6 | Frames rejected as TOO_OLD are counted as `too_old_arrivals`; the gap stays LOST |
+| FR-7 | A missing range longer than `jump_alert` (4 096) is marked suspicious |
+| FR-8 | At most `max_gaps` ranges are listed; counts stay exact; truncation is flagged |
+| FR-9 | Invalid input (seq outside 0…2^64−1, epoch outside 0…2^32−1, empty source, wrong type) is rejected with the row named |
+| FR-10 | `GET /gaps` with optional `source` and `max_gaps`; clear errors (400, 404, 405) |
+
+**Non-functional requirements.**
+
+| ID | Requirement | How it is measured |
 |---|---|---|
-| AC-02 Final gap (normal) | records 0..4, 6..100 | `[5,5]` LOST; lost 1, expected 101, ratio 0.009901 |
-| AC-03 Pending vs lost (boundary) | (a) 0..9, 11..74; (b) 0..9, 11..73 | (a) `[10,10]` LOST; (b) `[10,10]` PENDING |
-| AC-05 Epoch change (normal) | epoch 1: 0,1,2,5..9; epoch 2: 0..9 | epoch 1 `[3,4]` LOST; lost 2 of 20, ratio 0.1 |
-| AC-08 Huge jump (boundary) | records 0 and 2^64 − 1 | `[1, 2^64−65]` LOST + `[2^64−64, 2^64−2]` PENDING, both suspicious; < 1 s |
-| AC-11 Invalid input | seq −1 / 2^64, epoch 2^32, empty source, seq as text; W = 0 | `GapInputError` naming the row; `ValueError` |
-| AC-13 Ground truth (system) | demo seed 42, also with a BOILER-01 restart | reported LOST ∪ PENDING = sent − stored (seq ≤ H); report < 1 s |
+| NFR-1 | Same data → byte-identical report, whatever the row order | compare JSON of shuffled inputs |
+| NFR-2 | Report in < 1 s for the demo database and for a 2^64 gap | measured time |
+| NFR-3 | Output size bounded by `max_gaps` | count listed ranges |
+| NFR-4 | PA1 behaviour unchanged | 193 PA1 tests, export SHA-256, database file hash before and after a report |
 
-## 3. Week 4. Architecture, Threat Model, Completion
+## Stage 2. Clarify the Requirements with an AI Assistant
 
-### Stage 4. Compare Two Architecture Options
+| Requirement of the assignment | Our project | Where | |
+|---|---|---|---|
+| Give an AI assistant the module description and draft requirements | Claude Sonnet 5.5, a fresh session without project context | `ai_logs/pa2/clarification_prompt.md` | ✓ |
+| Ask it to find statements with different interpretations | 8 ambiguities, 3 problems in NFRs, 14 questions; saved verbatim | `ai_logs/pa2/clarification_response.md` | ✓ |
+| Examine concrete examples for significant ambiguities | three examples in the table below | response A1, A3, A4 | ✓ |
+| Decide how the module behaves in our project | all 14 questions answered, each linked to an FR/NFR and an AC | `ai_logs/pa2/decisions.md` | ✓ |
+| Include at least one clarification example in the specification | three examples | spec §5 | ✓ |
 
-| # | Requirement | Our project | Evidence | |
-|---|---|---|---|---|
-| S4.1 | Two feasible ways to structure the same module | A: tracker inside `Store.apply()` with its own state file; B: read-only GapReader + pure GapAnalyzer + `/gaps` route | ADR-001 “Options” | ✓ |
-| S4.2 | Components and responsibilities in each option | listed per option | ADR-001 “Options” | ✓ |
-| S4.3 | Compare with criteria derived from the requirements | NFR-4, NFR-1, restart, verification of rules (AC-01…AC-11), cost (NFR-2), push alerts, effort | ADR-001 table; table below | ✓ |
-| S4.4 | Justify the choice in relation to the project | NFR-4 and NFR-1 weighted highest: the verified receive path must not change; a non-reproducible report cannot be checked | ADR-001 “Decision” | ✓ |
-| S4.5 | Implement the selected option | B: `gap_reader.py`, `gap_analyzer.py`, `api.py` `_gaps` | commit `aba48d3` | ✓ |
-| S4.6 | ADR with problem, both options, criteria, selected option, consequences | all five parts | `docs/adr/ADR-001-gap-accounting-architecture.md` | ✓ |
-| S4.7 | State a benefit and an accepted limitation | benefit: a C7 defect cannot change verdicts or records; limitation: rescan per report, no push alerts; A preferable with retention, very large DB, real-time alarms | ADR-001 “Consequences” | ✓ |
-
-| Criterion | Option A. Tracker in `Store.apply()` | Option B. Reader + pure analyzer + route |
+| Original statement | Question found during review | Clarified requirement |
 |---|---|---|
-| NFR-4 PA1 path unchanged | changes the verified path; a tracker fault can stop the receiver | no change; SQLite `mode=ro` |
-| NFR-1 same snapshot → same report | second state file can disagree with the DB after a crash | pure function of the snapshot |
-| Receiver restart | needs save/load/rebuild | nothing to restore |
-| Verifying the rules | persistence and integration need signed frames and a DB | small in-memory lists |
-| Cost per report (NFR-2) | O(1) | O(N log N), about 3 ms for 2 720 records |
-| Push alert when a gap becomes LOST | possible | not available |
+| “Late frames must not be reported as lost” | received `0, 1, 3..40`: is seq 2 lost (it is more than 16 behind, the reorder bound) or pending (the window of 64 can still accept it)? | FR-2: PENDING while `seq > H − W`. Here seq 2 is PENDING, lost = 0 |
+| “The module reports the missing sequence numbers” | received `3, 4, 5`: are 0–2 missing? received `0, 1000000`: a list of 999 999 numbers? | FR-1: count from seq 0, report ranges; FR-4: tail unknown; FR-8: at most `max_gaps` ranges, exact counts |
+| “The module handles the new epoch correctly” | epoch 0: `0,1,2,5..9`, epoch 1: `0..9`: 2 lost, or 0 if epochs are merged by seq? | count per epoch; gaps of an older epoch are LOST; absent epochs are listed (FR-5) |
 
-### Stage 5. Architecture Diagram and Threat Model
+## Stage 3. Define Acceptance Criteria
 
-| # | Requirement | Our project | Evidence | |
-|---|---|---|---|---|
-| S5.1 | Diagram: sources of input data and recipients of output | Sender (C1), channel (C2); Operator (HTTP) and Operator CLI | `docs/img/fig_architecture.svg`; report Fig. 1 | ✓ |
-| S5.2 | Components and their responsibilities | C3, C4 + C6, SQLite, C7a GapReader, C7b GapAnalyzer, C7c `/gaps`; each box names its function in code | SVG; `docs/architecture.md` | ✓ |
-| S5.3 | Direction of data flows with labels of the data | arrows labelled: signed frames, raw UDP bytes, Decision, FORWARD record, SELECT ids, Snapshot, report dict, W/max_gaps, GET query, JSON report | SVG | ✓ |
-| S5.4 | Trust boundaries | TB1 channel → C3 (raw bytes), TB2 operator network → `/gaps` (HTTP queries) | SVG; `docs/threat_model.md` | ✓ |
-| S5.5 | For each threat: affected component, consequence, security control | T1–T8, all columns filled | `docs/threat_model.md` | ✓ |
-| S5.6 | … and how the control is verified | each threat has a dedicated test (T1 two) plus acceptance checks | `tests/pa2/test_gap_system.py` | ✓ |
-| S5.7 | Threats related to actual data sources and components | forged frames from the channel, gap floods, query strings, DB access, tampered rows, replays, disclosure, wrong W | threat model | ✓ |
-| S5.8 | Keep the threat model; one control for PA5 | kept in the repository; PA5 control: T1 “only authenticated identifiers enter gap accounting” | threat model, last line | ✓ |
-
-| Threat | Component | Consequence | Control and verification |
+| Requirement of the assignment | Our project | Where | |
 |---|---|---|---|
-| T1 Forged frame with seq 2^64 − 1 | C7a (input) | false gap of ~2^64, false LOST alarm | only stored (verified) records and TOO_OLD rows with the verified label are read; tests: forged frame quarantined, no gap; unverified TOO_OLD rows ignored (test fails if the filter is removed) |
-| T4 Report path writes to the DB | C7a | records lost that a diode cannot resend | SQLite `mode=ro`; test: DELETE fails; DB file hash unchanged (AC-14) |
-| T6 Old-epoch frame replayed to “fill” a gap | C6, C7b | loss hidden | C6 rejects TOO_OLD, C7b keeps the gap LOST; test with an injected replay |
-| T8 Wrong W | C7c → C7b | wrong PENDING/LOST states | W set explicitly (`gap_window`) and echoed in every report; test |
+| For each significant requirement: conditions of the check and expected result | 14 criteria, each with the requirements it checks, the input and an exact expected value | spec §6 | ✓ |
+| Normal inputs | AC-01, AC-02, AC-05, AC-07, AC-13 | spec §6 | ✓ |
+| Boundary inputs | AC-03 (exactly `H − W`), AC-04 (seq 0 missing), AC-06 (missing epochs), AC-08 (2^64 jump; 4 096 vs 4 097), AC-09 (2 000 gaps) | spec §6 | ✓ |
+| Invalid inputs | AC-11 (bad rows, W = 0), AC-12 (bad queries, unknown source, POST, damaged database) | spec §6 | ✓ |
+| Save the specification and the criteria | committed as the Week 3 version of the specification | `docs/specification.md` | ✓ |
+| Prepared input data for the checks | one input file per criterion | `examples/` | ✓ |
 
-### Stage 6. Complete the Implementation and Verify the Module
-
-| # | Requirement | Our project | Evidence | |
-|---|---|---|---|---|
-| S6.1 | Complete the module according to the selected architecture | C7a, C7b, C7c, CLI, demo options | `src/owtel/gap_*.py`, `api.py`; commits `aba48d3`, `0fe2845` | ✓ |
-| S6.2 | Run the checks of the Week 3 acceptance criteria | all 14 | `python results/verify_ac.py`: 14/14 PASS | ✓ |
-| S6.3 | Record input, expected, actual result and status for each check | table with all four columns | `results/ac_results.md`, `ac_results.json`; report §5.2 | ✓ |
-| S6.4 | Provide data and instructions to repeat the checks | commands, versions, seeds, prepared inputs | `README.md`, `requirements-lock.txt`, `examples/`; full suite 265 passed | ✓ |
-| S6.5 | Defect: describe correction and repeated check | D1 (found by AC-08, fix `_split()`), D2 (found in review, `suspicious` per missing range); both re-checked | `results/defects.md`; report §5.3 | ✓ |
-| S6.6 | Requirement only partly met: identify the differing case | none partly met; limits that cannot be measured are requirements themselves (FR-4 tail loss, FR-5 missing epochs) | spec §3, §7 | ✓ |
-| S6.7 | Requirement clarified during development: keep original wording, explain why | FR-5, FR-7, FR-8, FR-10, AC-06, AC-08, AC-12, AC-13 with original wording and reason | spec §8 | ✓ |
-| S6.8 | Continue the Development Log: AI use, decision, time for implementation, verification, correction, defects | rows 15–25 | `docs/devlog.md`; report Appendix A | ✓ |
-| | **Week 4 deliverables:** module, ADR, diagram, threat model, verification results, Development Log | | as above | ✓ |
-
-## 4. Report Requirements
-
-| No. | Required section and content | Our report `docs/report/PA2_Report.pdf` | |
+| Criterion | Checks | Input (W = 64) | Expected result |
 |---|---|---|---|
-| 1 | Project and module description: objective, module purpose, PA1 observation | §1 (280 missing records) | ✓ |
-| 2 | Specification and AC: inputs/outputs, FR/NFR, AI clarification example, AC | §2, §2.1, §2.2 | ✓ |
-| 3 | Architecture decision: two options, criteria, justification, consequences, diagram | §3, Fig. 1 | ✓ |
-| 4 | Threat model: threats, components, consequences, controls | §4, T1–T8 | ✓ |
-| 5 | Implementation and verification: diagram → code, expected vs actual, defects, corrections | §5.1–5.3 | ✓ |
-| 6 | Conclusions: requirements met, supporting results, limitations | §6 | ✓ |
-| — | Length 5–8 pages without title, references, appendices | 7 pages (incl. one landscape page with Fig. 1) | ✓ |
-| — | Code, data, run results in the repository, referenced from the report | paths given in every section | ✓ |
+| AC-01 No loss | FR-1, 3, 4 | 0..9 | no gaps; expected 10; ratio 0.0; tail unknown |
+| AC-02 Final gap | FR-1, 2, 3 | 0..4, 6..100 | `[5,5]` LOST; lost 1 of 101; ratio 0.009901 |
+| AC-03 Pending vs lost | FR-2 | (a) 0..9, 11..74; (b) 0..9, 11..73 | (a) `[10,10]` LOST; (b) `[10,10]` PENDING |
+| AC-04 First frames missing | FR-1 | 3..80 | `[0,2]` LOST |
+| AC-05 Epoch change | FR-1, 2, 3 | e1: 0,1,2,5..9; e2: 0..9 | e1 `[3,4]` LOST; ratio 2/20 = 0.1 |
+| AC-06 Missing epoch | FR-5 | e1 and e3 present | `missing_epochs` = [2] |
+| AC-07 Arrived too late | FR-6 | 0..2, 4..80 + TOO_OLD for seq 3 | `[3,3]` LOST; `too_old_arrivals` 1 |
+| AC-08 Huge jump | FR-2, 7, NFR-2 | 0 and 2^64 − 1 | one LOST and one PENDING range, suspicious; < 1 s |
+| AC-09 Bounded output | FR-8, NFR-3 | 2 000 one-value gaps, `max_gaps` 100 | 100 ranges, truncated, lost 2 000 |
+| AC-10 Reproducibility | NFR-1 | AC-05 rows in 5 orders + a duplicate | 5 identical reports |
+| AC-11 Invalid input | FR-9 | seq −1, 2^64, epoch 2^32, empty source, seq "5"; W = 0 | error naming the row |
+| AC-12 API | FR-10 | `GET /gaps` with good and bad queries, POST | 200 / 400 / 404 / 405 as specified |
+| AC-13 Ground truth | FR-1, 2 | demo run, also with a sender restart | reported LOST ∪ PENDING = sent − stored |
+| AC-14 PA1 unchanged | NFR-4 | PA1 tests, demo export, DB file | 193 pass; same SHA-256; DB unchanged |
 
-## 5. Submission Requirements
+## Stage 4. Compare Two Architecture Options
 
-| Required | Our file | |
+| Requirement of the assignment | Our project | Where | |
+|---|---|---|---|
+| Two feasible ways to structure the module | A: counter inside the receiver's store step, with its own state file. B: separate read-only module (read → analyze → report) | `docs/adr/ADR-001-…md` | ✓ |
+| Components and responsibilities of each | in the table and in ADR-001 | ADR-001 | ✓ |
+| Compare using criteria derived from the requirements | criteria come from NFR-4, NFR-1, FR-2 and NFR-2 | table below | ✓ |
+| Justify the choice for our project | B: on a diode, records lost by a receiver fault cannot be resent, so the verified path must not change; a report that cannot be reproduced cannot be checked | ADR-001 “Decision” | ✓ |
+| ADR: problem, both options, criteria, choice, consequences | all five parts | ADR-001 | ✓ |
+| A benefit and an accepted limitation | benefit: a fault in C7 cannot change verdicts or records. Limitation: the database is read again for each report; no instant alarm | ADR-001 “Consequences” | ✓ |
+
+| Criterion (from requirement) | Option A. Counter in the store step | Option B. Separate read-only module |
 |---|---|---|
-| Report in PDF | `docs/report/PA2_Report.pdf` | ✓ |
-| Git link: source code, tests or reproducible checks, example input data | `src/owtel/`, `tests/pa2/`, `results/verify_ac.py`, `examples/`, `runs/` | ✓ |
-| Module specification | `docs/specification.md` | ✓ |
-| ADR | `docs/adr/ADR-001-gap-accounting-architecture.md` | ✓ |
-| Architecture diagram | `docs/img/fig_architecture.svg`, `docs/architecture.md` | ✓ |
-| Threat model | `docs/threat_model.md` | ✓ |
-| Verification results | `results/ac_results.md`, `results/defects.md` | ✓ |
-| Significant AI prompts with decisions | `ai_logs/pa2/` | ✓ |
-| Updated Development Log | `docs/devlog.md` | ✓ |
-| README: versions, configuration, commands for module and checks | `README.md` (Python 3.13.18, `requirements-lock.txt`, commands) | ✓ |
+| PA1 path unchanged (NFR-4) | changes the verified path; a fault can stop the receiver | no change; database opened read-only |
+| Same data → same report (NFR-1) | the second state file can disagree with the database after a crash | the report is a pure function of the data |
+| Receiver restart | state must be saved, loaded, rebuilt | nothing to restore |
+| Checking the rules (FR-1…FR-9) | needs signed frames and a database | small lists of numbers |
+| Cost per report (NFR-2) | constant | proportional to the number of records |
+| Instant alarm when a gap becomes LOST | possible | not available |
 
-## 6. Individual Defense (7–10 min, one working scenario)
+**When A would be better:** if old records were deleted, if the database grew too large to read per report, or if a real-time alarm were required.
 
-| # | Required step | Our scenario | Evidence |
+## Stage 5. Architecture Diagram and Threat Model
+
+| Requirement of the assignment | Our project | Where | |
 |---|---|---|---|
-| D1 | Which prototype result influenced the requirements | 280 missing records not shown by PA1 | `results/observation.txt` |
-| D2 | One requirement before/after AI clarification, with an example where the wording changes the result | “late ≠ lost” → PENDING while `seq > H − W`; input `0, 1, 3..40` | spec §5; AC-03 |
-| D3 | Two options and why the selected one fits | A vs B; NFR-4, NFR-1 | ADR-001 |
-| D4 | Trace data input → output on the diagram, show code, one threat and its control | TB1 → C3 → C4/C6 → DB → C7a → C7b → C7c → TB2; T1 with `pytest -k t1` | Fig. 1; `docs/architecture.md` |
-| D5 | Run on prepared data, compare with a Week 3 AC; remaining results and limitations | `gap_report --input examples/ac03_boundary_pending.json` vs AC-03; `run_demo --restart BOILER-01:750 --gaps`; `verify_ac.py` 14/14 | `docs/report/PA2_Defence_Script.pdf` |
+| Sources of input data and recipients of output | sender → channel → receiver → database → C7 → operator | Fig. 1 | ✓ |
+| Components and responsibilities | each box states what it does | Fig. 1 | ✓ |
+| Direction of data flows | arrows labelled with the data | Fig. 1 | ✓ |
+| Trust boundaries | TB1: channel → receiver (raw bytes). TB2: operator network → report (queries) | Fig. 1 | ✓ |
+| For each threat: component, consequence, control, how the control is verified | T1–T8 | `docs/threat_model.md`; table below | ✓ |
+| Control to evaluate in PA5 | T1: only authenticated identifiers enter gap accounting | threat model | ✓ |
 
-## 7. Assessment Criteria
+<figure class="figschem">
+<img src="../img/fig_schematic.svg" alt="Architecture">
+<figcaption>Fig. 1. Architecture of C7 Gap Accounting within the receiver. Detailed version: <code>docs/img/fig_architecture.svg</code>.</figcaption>
+</figure>
 
-::: {.assess}
-| Indicator | “Excellent (90–100)” requires | How our work meets it | Evidence |
+| Threat | Component | Consequence | Control | How the control is verified |
+|---|---|---|---|---|
+| T1 Forged frame with seq 2^64 − 1 | 1. Read | false gap of 2^64, false alarm | only verified records and TOO_OLD rows of the verified source are read | forged frame → quarantined, no gap; the check fails if the filter is removed |
+| T2 Flood of gaps, one huge gap | 2. Analyze, 3. Report | memory or CPU exhausted | ranges, never single numbers; `max_gaps` ≤ 1 000 | AC-08, AC-09 |
+| T3 Malformed query | 3. Report | huge response, crash | strict parsing; 400/404/405 | AC-12 |
+| T4 Report path writes to the database | 1. Read | records lost that cannot be resent | read-only connection | DELETE fails; DB hash unchanged (AC-14) |
+| T5 Damaged database rows | 2. Analyze | wrong report or crash | every row validated | AC-11; damaged DB → 500 |
+| T6 Old frames replayed to “fill” gaps | Receiver, 2. Analyze | loss hidden | window rejects TOO_OLD; gap stays LOST | injected replay; AC-07 |
+| T7 Report read by anyone on the network | Report server | plant and channel weaknesses revealed | binds to localhost by default | server address check |
+| T8 Wrong W | 3. Report → 2. Analyze | wrong PENDING/LOST | W set explicitly and printed in every report | report shows the receiver's W |
+
+## Stage 6. Verification Method
+
+| Requirement of the assignment | Our project | Where | |
 |---|---|---|---|
-| 1. Testability of requirements and acceptance criteria | requirements are unambiguous and testable | each FR is a rule with a formula or exact output (e.g. `seq ≤ H − W` → LOST, ratio `lost/(H+1)`, 6 decimals); ambiguities removed with an AI review; 14 AC with exact expected values for normal, boundary and invalid inputs | spec §3–6; `decisions.md` |
-| 2. Comparison and justification of architecture options | options are compared using justified criteria | 2 feasible options, 7 criteria taken from NFR-1/2/4 and the AC; weighting stated; benefit, limitation and the conditions under which A wins | ADR-001 |
-| 3. Consistency between the architecture diagram and the code | using a working scenario, the student shows how diagram elements map to code components and how they interact | every box names its function; table element → file → function → test; restart scenario traced step by step | Fig. 1; `docs/architecture.md`; report §5.1 |
-| 4. Links between threats, components and security controls | each identified threat is linked to an affected component and a security control | T1–T8: component, consequence, control and a dedicated test for every threat; PA5 control chosen | `docs/threat_model.md`; `test_gap_system.py` |
-| 5. Module verification results against the specification | verification results confirm that the module meets its specification | 14/14 AC PASS with input, expected, actual; exact match with the sender's send log in two runs; PA1 unchanged; 2 defects found, fixed, re-checked; 265 tests pass | `results/ac_results.md`; `results/defects.md` |
-:::
+| Plan a check for every acceptance criterion of Week 3 | each criterion has a check and a prepared input file; mapping below | `examples/`; spec §6 | ✓ |
+| Data and instructions to repeat the checks | commands, pinned versions, seeds | `README.md`; `requirements-lock.txt` | ✓ |
+| Development Log: AI use, decisions, time | continued for PA2 | `docs/devlog.md` | ✓ |
 
-## 8. Review Questions (our answers)
+**How each requirement is checked.**
 
-1. *How did the prototype results define the requirements?* 280 records were missing without a signal, BOILER-01 lost seq 0 and frames were reordered by up to 16 positions: this gave FR-1 (count from 0), FR-2 (pending/lost) and AC-13 (comparison with the send log).
-2. *Requirement vs acceptance criterion?* FR-2 states the rule `seq ≤ H − W` → LOST; AC-03 fixes the input 0..9, 11..74 and the observable result `[10,10]` LOST.
-3. *Which example exposed an ambiguity?* Received `0, 1, 3..40`: seq 2 is lost under the reorder-bound reading and pending under the window reading.
-4. *When would the other option be preferable?* With record retention, a database too large for a rescan per request, or a real-time alarm requirement.
-5. *Where is a trust boundary and what crosses it?* TB1: raw frame bytes from the channel into C3. TB2: HTTP query strings into `/gaps`.
-6. *How do you verify that a control works?* T1: a frame with seq 2^64 − 1 signed by an attacker key is quarantined and no gap appears; a TOO_OLD row with an unverified label is ignored, and the test fails if the filter is removed.
-7. *Which results show compliance and which limitations remain?* 14/14 AC PASS, exact match with the send log, PA1 unchanged. Limits: tail loss and lost epochs are only signalled; no API authentication; software channel with synthetic data.
+| Requirement | Checked by | Kind of check |
+|---|---|---|
+| FR-1, FR-3, FR-4 | AC-01, AC-02, AC-04 | fixed input, exact output |
+| FR-2 (pending vs lost) | AC-03 (boundary `H − W`), AC-05 | fixed input, exact output |
+| FR-5, FR-6, FR-7, FR-8 | AC-06, AC-07, AC-08, AC-09 | boundary inputs |
+| FR-9, FR-10 | AC-11, AC-12 | invalid inputs, HTTP status codes |
+| NFR-1 | AC-10 | same data in 5 orders → identical JSON |
+| NFR-2, NFR-3 | AC-08, AC-09, AC-13 | measured time, output size |
+| NFR-4 | AC-14 | PA1 tests, export hash, database hash |
+| Whole module | AC-13 | ground truth: compare with the sender's send log |
+| Threat controls | T1–T8 | one check per control (Stage 5) |
 
-## 9. Academic Integrity and Use of AI
+**Ground truth (AC-13).** The channel simulator is seeded, so the sender's log says exactly which records were sent. For every source and epoch, *sent − stored* (up to H) must equal *LOST ∪ PENDING* in the report, number by number. This is the strongest check because it does not depend on how the module itself computes gaps.
 
-| Requirement | Our project | Evidence | |
+## Assessment Criteria
+
+| Indicator | “Excellent (90–100)” requires | How our work meets it | Where |
 |---|---|---|---|
-| Identify the tools and models used | Claude Sonnet 5.5 (requirement review); Claude Opus 5.5 (specification text, code, tests, documents, at the author's request) | devlog rows 15–25; report §5.4 | ✓ |
-| Retain significant prompts | clarification prompt and verbatim answer | `ai_logs/pa2/` | ✓ |
-| Explain which suggestions influenced decisions | each of the 14 AI questions → decision → FR/AC | `ai_logs/pa2/decisions.md` | ✓ |
-| Report actual run results and time spent | results generated by scripts; times per phase in the log | `results/`; devlog | ✓ |
-| Identify external sources and reused components | PA1 code (`week2/`); `cryptography`, `pytest`; course reading [2], [3], [6] | README; report references | ✓ |
-| Follow confidentiality requirements | only synthetic data was given to AI assistants | report §6; `docs/requirements_pa1.md` | ✓ |
+| 1. Testability of requirements and acceptance criteria | unambiguous, testable requirements | each FR is a rule with a formula or exact output; ambiguities removed with the AI review; 14 criteria with exact expected values for normal, boundary and invalid input | Stages 1–3 |
+| 2. Comparison and justification of architecture options | options compared with justified criteria | two feasible options; each criterion taken from a requirement; choice justified for a one-way channel; limitation and the case where A wins stated | Stage 4 |
+| 3. Consistency between the diagram and the code | diagram elements map to code components in a working scenario | each box of Fig. 1 is one component with one responsibility and one place in the data flow; working scenario traced along the arrows: frame → TB1 → receiver → database → read → analyze → report → TB2 → operator | Fig. 1 |
+| 4. Links between threats, components and controls | each threat linked to a component and a control | T1–T8: component, consequence, control and how the control is verified; PA5 control chosen | Stage 5 |
+| 5. Verification results against the specification | results confirm the specification | every requirement mapped to at least one criterion with an exact expected value; independent ground truth from the send log | Stages 3, 6 |
 
-**Recommended reading used:** [2] Hilburn and Towhidnejad, *Software Engineering Practice* (Week 3: specification); [3] Richards and Ford, *Fundamentals of Software Architecture* (Week 4: ADR-001); [6] Shostack, *Threat Modeling* (Week 4: TB1/TB2, T1–T8).
+**Course reading used:** Hilburn and Towhidnejad, *Software Engineering Practice* (Stages 1–3); Richards and Ford, *Fundamentals of Software Architecture* (Stage 4); Shostack, *Threat Modeling* (Stage 5).
