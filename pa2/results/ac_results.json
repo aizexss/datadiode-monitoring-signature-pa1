@@ -1,0 +1,457 @@
+{
+  "meta": {
+    "commit": "3049fe9",
+    "demo_plain": {
+      "export_sha256": "19b35d6b5d26635ab959977b6822c9815da4466d53c71ba243552494647665f6",
+      "frames_sent": 3000,
+      "records": 2720
+    },
+    "demo_restart": {
+      "export_sha256": "65a58184af874d2948683b5fdea74cadeef28f43fc0ba4a2eceb1792d12ab610",
+      "frames_sent": 3000,
+      "records": 2719,
+      "verdicts": {
+        "DUPLICATE": 265,
+        "FORWARD": 2719,
+        "QUARANTINE": 317
+      }
+    },
+    "ground_truth": {
+      "plain": {
+        "reported_missing": {
+          "BOILER-01/1": 138,
+          "TURBINE-01/1": 142
+        },
+        "sets_equal": true,
+        "too_old_entries": 0,
+        "true_missing": {
+          "BOILER-01/1": 138,
+          "TURBINE-01/1": 142
+        },
+        "undetectable_tail": 0
+      },
+      "restart BOILER-01:750": {
+        "reported_missing": {
+          "BOILER-01/1": 68,
+          "BOILER-01/2": 71,
+          "TURBINE-01/1": 142
+        },
+        "sets_equal": true,
+        "too_old_entries": 1,
+        "true_missing": {
+          "BOILER-01/1": 68,
+          "BOILER-01/2": 71,
+          "TURBINE-01/1": 142
+        },
+        "undetectable_tail": 0
+      }
+    },
+    "passed": 14,
+    "platform": "Linux",
+    "python": "3.13.18",
+    "seconds": 18.9,
+    "total": 14
+  },
+  "results": [
+    {
+      "ac": "AC-01 No loss",
+      "actual": {
+        "expected": 10,
+        "gaps": [],
+        "loss_ratio": 0.0,
+        "lost": 0,
+        "pending": 0,
+        "tail_unknown": true
+      },
+      "expected": {
+        "expected": 10,
+        "gaps": [],
+        "loss_ratio": 0.0,
+        "lost": 0,
+        "pending": 0,
+        "tail_unknown": true
+      },
+      "input": "records 0..9",
+      "status": "PASS"
+    },
+    {
+      "ac": "AC-02 Final gap",
+      "actual": {
+        "expected": 101,
+        "gaps": [
+          [
+            5,
+            5,
+            1,
+            "LOST"
+          ]
+        ],
+        "loss_ratio": 0.009901,
+        "lost": 1
+      },
+      "expected": {
+        "expected": 101,
+        "gaps": [
+          [
+            5,
+            5,
+            1,
+            "LOST"
+          ]
+        ],
+        "loss_ratio": 0.009901,
+        "lost": 1
+      },
+      "input": "records 0..4, 6..100",
+      "status": "PASS"
+    },
+    {
+      "ac": "AC-03 Pending vs lost",
+      "actual": {
+        "a": [
+          [
+            10,
+            10,
+            1,
+            "LOST"
+          ]
+        ],
+        "a_lost_pending": [
+          1,
+          0
+        ],
+        "b": [
+          [
+            10,
+            10,
+            1,
+            "PENDING"
+          ]
+        ],
+        "b_lost_pending": [
+          0,
+          1
+        ]
+      },
+      "expected": {
+        "a": [
+          [
+            10,
+            10,
+            1,
+            "LOST"
+          ]
+        ],
+        "a_lost_pending": [
+          1,
+          0
+        ],
+        "b": [
+          [
+            10,
+            10,
+            1,
+            "PENDING"
+          ]
+        ],
+        "b_lost_pending": [
+          0,
+          1
+        ]
+      },
+      "input": "(a) 0..9, 11..74; (b) 0..9, 11..73; W = 64",
+      "status": "PASS"
+    },
+    {
+      "ac": "AC-04 First frames missing",
+      "actual": {
+        "gaps": [
+          [
+            0,
+            2,
+            3,
+            "LOST"
+          ]
+        ]
+      },
+      "expected": {
+        "gaps": [
+          [
+            0,
+            2,
+            3,
+            "LOST"
+          ]
+        ]
+      },
+      "input": "records 3..80",
+      "status": "PASS"
+    },
+    {
+      "ac": "AC-05 Epoch change",
+      "actual": {
+        "epoch1": [
+          [
+            3,
+            4,
+            2,
+            "LOST"
+          ]
+        ],
+        "epoch2": [],
+        "expected": 20,
+        "loss_ratio": 0.1,
+        "lost": 2
+      },
+      "expected": {
+        "epoch1": [
+          [
+            3,
+            4,
+            2,
+            "LOST"
+          ]
+        ],
+        "epoch2": [],
+        "expected": 20,
+        "loss_ratio": 0.1,
+        "lost": 2
+      },
+      "input": "epoch 1: 0,1,2,5..9; epoch 2: 0..9",
+      "status": "PASS"
+    },
+    {
+      "ac": "AC-06 Missing epoch",
+      "actual": {
+        "expected": 10,
+        "lost": 0,
+        "missing_epochs": [
+          2
+        ]
+      },
+      "expected": {
+        "expected": 10,
+        "lost": 0,
+        "missing_epochs": [
+          2
+        ]
+      },
+      "input": "epoch 1: 0..4; epoch 3: 0..4",
+      "status": "PASS"
+    },
+    {
+      "ac": "AC-07 Arrived too late",
+      "actual": {
+        "gaps": [
+          [
+            3,
+            3,
+            1,
+            "LOST"
+          ]
+        ],
+        "too_old_arrivals": 1
+      },
+      "expected": {
+        "gaps": [
+          [
+            3,
+            3,
+            1,
+            "LOST"
+          ]
+        ],
+        "too_old_arrivals": 1
+      },
+      "input": "records 0..2, 4..80; TOO_OLD (S,1,3)",
+      "status": "PASS"
+    },
+    {
+      "ac": "AC-08 Huge jump",
+      "actual": {
+        "gaps": [
+          [
+            1,
+            18446744073709551551,
+            18446744073709551551,
+            "LOST"
+          ],
+          [
+            18446744073709551552,
+            18446744073709551614,
+            63,
+            "PENDING"
+          ]
+        ],
+        "lost": 18446744073709551551,
+        "pending": 63,
+        "suspicious": [
+          true,
+          false
+        ],
+        "under_1s": true
+      },
+      "expected": {
+        "gaps": [
+          [
+            1,
+            18446744073709551551,
+            18446744073709551551,
+            "LOST"
+          ],
+          [
+            18446744073709551552,
+            18446744073709551614,
+            63,
+            "PENDING"
+          ]
+        ],
+        "lost": 18446744073709551551,
+        "pending": 63,
+        "suspicious": [
+          true,
+          false
+        ],
+        "under_1s": true
+      },
+      "input": "records 0 and 2^64-1",
+      "status": "PASS"
+    },
+    {
+      "ac": "AC-09 Bounded output",
+      "actual": {
+        "first": [
+          1,
+          1
+        ],
+        "gaps_total": 2000,
+        "gaps_truncated": true,
+        "last": [
+          199,
+          199
+        ],
+        "listed": 100,
+        "lost_plus_pending": 2000
+      },
+      "expected": {
+        "first": [
+          1,
+          1
+        ],
+        "gaps_total": 2000,
+        "gaps_truncated": true,
+        "last": [
+          199,
+          199
+        ],
+        "listed": 100,
+        "lost_plus_pending": 2000
+      },
+      "input": "records 0,2,...,4000; max_gaps 100",
+      "status": "PASS"
+    },
+    {
+      "ac": "AC-10 Reproducibility",
+      "actual": {
+        "identical_reports": [
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      "expected": {
+        "identical_reports": [
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      "input": "AC-05 rows in 5 random orders + 1 duplicate row",
+      "status": "PASS"
+    },
+    {
+      "ac": "AC-11 Invalid input",
+      "actual": {
+        "W = 0": "ValueError",
+        "epoch 2^32": "GapInputError row #2",
+        "seq '5'": "GapInputError row #2",
+        "seq -1": "GapInputError row #2",
+        "seq 2^64": "GapInputError row #2",
+        "source ''": "GapInputError row #2"
+      },
+      "expected": {
+        "W = 0": "ValueError",
+        "epoch 2^32": "GapInputError row #2",
+        "seq '5'": "GapInputError row #2",
+        "seq -1": "GapInputError row #2",
+        "seq 2^64": "GapInputError row #2",
+        "source ''": "GapInputError row #2"
+      },
+      "input": "(a)-(e) one bad row at position 2; (f) W = 0",
+      "status": "PASS"
+    },
+    {
+      "ac": "AC-12 API",
+      "actual": {
+        "/gaps": 200,
+        "/gaps?max_gaps=0": 400,
+        "/gaps?max_gaps=1001": 400,
+        "/gaps?max_gaps=abc": 400,
+        "/gaps?source=BOILER-01": 200,
+        "/gaps?source=NOPE": 404,
+        "POST /gaps": 405,
+        "filtered_sources": [
+          "BOILER-01"
+        ]
+      },
+      "expected": {
+        "/gaps": 200,
+        "/gaps?max_gaps=0": 400,
+        "/gaps?max_gaps=1001": 400,
+        "/gaps?max_gaps=abc": 400,
+        "/gaps?source=BOILER-01": 200,
+        "/gaps?source=NOPE": 404,
+        "POST /gaps": 405,
+        "filtered_sources": [
+          "BOILER-01"
+        ]
+      },
+      "input": "demo database (seed 42, n 1500)",
+      "status": "PASS"
+    },
+    {
+      "ac": "AC-13 Ground truth",
+      "actual": {
+        "plain": true,
+        "restart BOILER-01:750": true
+      },
+      "expected": {
+        "plain": true,
+        "restart BOILER-01:750": true
+      },
+      "input": "demo seed 42 n 1500, and with BOILER-01 restart before record 750; send log as truth",
+      "status": "PASS"
+    },
+    {
+      "ac": "AC-14 PA1 unchanged",
+      "actual": {
+        "db_file_unchanged": true,
+        "export_sha256": "19b35d6b5d26635ab959977b6822c9815da4466d53c71ba243552494647665f6",
+        "pa1_failed": false,
+        "pa1_tests_passed": "193"
+      },
+      "expected": {
+        "db_file_unchanged": true,
+        "export_sha256": "19b35d6b5d26635ab959977b6822c9815da4466d53c71ba243552494647665f6",
+        "pa1_failed": false,
+        "pa1_tests_passed": "193"
+      },
+      "input": "PA1 tests (proto, dev, eval); demo export; DB file before/after report",
+      "status": "PASS"
+    }
+  ]
+}

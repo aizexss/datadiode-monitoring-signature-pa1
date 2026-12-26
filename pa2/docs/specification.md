@@ -101,3 +101,10 @@ Unless stated otherwise: one source `S`, epoch 1, `W = 64`, `max_gaps = 100`, `j
 - Tail loss and loss of whole epochs cannot be measured from received identifiers; they are only
   signalled (FR-4, FR-5). A heartbeat with the last sent seq would be needed (future work).
 - The report is a snapshot; PENDING values may become LOST or be filled later.
+
+## 8. Changes during development (original wording kept)
+
+| Item | Original wording (commit `9bb29be`) | Changed to | Why |
+|---|---|---|---|
+| FR-5 | «… that have no stored record are listed in `missing_epochs`; their size is unknown …» | «… are listed in `missing_epochs` (lowest first, at most `max_gaps`); …» | While implementing the T2 control it turned out that epochs 0 and 2^32 − 1 would make the list 4 294 967 294 entries long; the same bound as for gap ranges is applied (`test_missing_epochs_bounded`). |
+| FR-8 | `{"window": W, "sources": …}` | `{"window": W, "max_gaps", "jump_alert", "sources": …}` | The report echoes every parameter that affects it, so a saved report can be reproduced (NFR-1). |

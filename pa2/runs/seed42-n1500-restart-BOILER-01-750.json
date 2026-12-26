@@ -1,0 +1,37 @@
+{
+  "channel_profile": {
+    "corrupt": 0.05,
+    "drop": 0.05,
+    "dup": 0.1,
+    "forge": 0.05,
+    "reorder": 0.1,
+    "reorder_depth": 16
+  },
+  "export_sha256": "65a58184af874d2948683b5fdea74cadeef28f43fc0ba4a2eceb1792d12ab610",
+  "frames_received": 3301,
+  "frames_sent": 3000,
+  "git_commit": "3049fe95da3c4fb66f465d0f1bb9d9f7b9910da3",
+  "n": 1500,
+  "python_version": "3.13.18",
+  "reasons": {
+    "BAD_SIGNATURE": 230,
+    "HASH_MISMATCH": 78,
+    "MALFORMED": 5,
+    "SAME_ID_SAME_HASH": 265,
+    "TOO_OLD": 1,
+    "UNKNOWN_SOURCE": 3
+  },
+  "records": 2719,
+  "restart_at": {
+    "BOILER-01": 750
+  },
+  "run_id": "seed42-n1500-restart-BOILER-01-750",
+  "seed": 42,
+  "verdicts": {
+    "DUPLICATE": 265,
+    "FORWARD": 2719,
+    "QUARANTINE": 317
+  },
+  "window_size": 64,
+  "window_state_bytes": 59
+}

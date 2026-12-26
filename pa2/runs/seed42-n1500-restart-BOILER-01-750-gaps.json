@@ -1,0 +1,1638 @@
+{
+  "jump_alert": 4096,
+  "max_gaps": 100,
+  "sources": {
+    "BOILER-01": {
+      "epochs": [
+        {
+          "epoch": 1,
+          "expected": 750,
+          "gaps": [
+            {
+              "count": 1,
+              "first": 0,
+              "last": 0,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 15,
+              "last": 15,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 24,
+              "last": 24,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 46,
+              "last": 46,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 57,
+              "last": 57,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 61,
+              "last": 61,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 69,
+              "last": 69,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 83,
+              "last": 83,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 137,
+              "last": 137,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 139,
+              "last": 139,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 143,
+              "last": 143,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 174,
+              "last": 174,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 2,
+              "first": 203,
+              "last": 204,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 2,
+              "first": 208,
+              "last": 209,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 222,
+              "last": 222,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 225,
+              "last": 225,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 260,
+              "last": 260,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 284,
+              "last": 284,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 2,
+              "first": 291,
+              "last": 292,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 312,
+              "last": 312,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 2,
+              "first": 320,
+              "last": 321,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 324,
+              "last": 324,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 338,
+              "last": 338,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 343,
+              "last": 343,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 351,
+              "last": 351,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 354,
+              "last": 354,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 374,
+              "last": 374,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 393,
+              "last": 393,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 403,
+              "last": 403,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 415,
+              "last": 415,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 445,
+              "last": 445,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 456,
+              "last": 456,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 461,
+              "last": 461,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 464,
+              "last": 464,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 511,
+              "last": 511,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 513,
+              "last": 513,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 517,
+              "last": 517,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 533,
+              "last": 533,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 542,
+              "last": 542,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 547,
+              "last": 547,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 570,
+              "last": 570,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 581,
+              "last": 581,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 586,
+              "last": 586,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 599,
+              "last": 599,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 608,
+              "last": 608,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 615,
+              "last": 615,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 631,
+              "last": 631,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 634,
+              "last": 634,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 640,
+              "last": 640,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 642,
+              "last": 642,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 669,
+              "last": 669,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 2,
+              "first": 676,
+              "last": 677,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 683,
+              "last": 683,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 688,
+              "last": 688,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 2,
+              "first": 693,
+              "last": 694,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 698,
+              "last": 698,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 2,
+              "first": 705,
+              "last": 706,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 711,
+              "last": 711,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 732,
+              "last": 732,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 2,
+              "first": 742,
+              "last": 743,
+              "state": "LOST",
+              "suspicious": false
+            }
+          ],
+          "gaps_total": 60,
+          "gaps_truncated": false,
+          "highest_seq": 749,
+          "loss_ratio": 0.090667,
+          "lost": 68,
+          "pending": 0,
+          "received": 682,
+          "tail_unknown": true,
+          "too_old_arrivals": 1
+        },
+        {
+          "epoch": 2,
+          "expected": 750,
+          "gaps": [
+            {
+              "count": 1,
+              "first": 8,
+              "last": 8,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 21,
+              "last": 21,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 54,
+              "last": 54,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 85,
+              "last": 85,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 2,
+              "first": 90,
+              "last": 91,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 95,
+              "last": 95,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 123,
+              "last": 123,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 144,
+              "last": 144,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 166,
+              "last": 166,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 194,
+              "last": 194,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 201,
+              "last": 201,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 203,
+              "last": 203,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 211,
+              "last": 211,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 213,
+              "last": 213,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 218,
+              "last": 218,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 2,
+              "first": 220,
+              "last": 221,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 2,
+              "first": 227,
+              "last": 228,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 240,
+              "last": 240,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 246,
+              "last": 246,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 2,
+              "first": 262,
+              "last": 263,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 265,
+              "last": 265,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 283,
+              "last": 283,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 286,
+              "last": 286,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 2,
+              "first": 310,
+              "last": 311,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 328,
+              "last": 328,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 333,
+              "last": 333,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 336,
+              "last": 336,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 340,
+              "last": 340,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 354,
+              "last": 354,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 356,
+              "last": 356,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 365,
+              "last": 365,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 376,
+              "last": 376,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 382,
+              "last": 382,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 403,
+              "last": 403,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 491,
+              "last": 491,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 494,
+              "last": 494,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 502,
+              "last": 502,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 508,
+              "last": 508,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 516,
+              "last": 516,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 519,
+              "last": 519,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 525,
+              "last": 525,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 530,
+              "last": 530,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 546,
+              "last": 546,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 562,
+              "last": 562,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 2,
+              "first": 565,
+              "last": 566,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 574,
+              "last": 574,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 577,
+              "last": 577,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 584,
+              "last": 584,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 592,
+              "last": 592,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 594,
+              "last": 594,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 599,
+              "last": 599,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 603,
+              "last": 603,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 629,
+              "last": 629,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 636,
+              "last": 636,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 638,
+              "last": 638,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 644,
+              "last": 644,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 649,
+              "last": 649,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 2,
+              "first": 660,
+              "last": 661,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 670,
+              "last": 670,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 676,
+              "last": 676,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 708,
+              "last": 708,
+              "state": "PENDING",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 720,
+              "last": 720,
+              "state": "PENDING",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 729,
+              "last": 729,
+              "state": "PENDING",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 743,
+              "last": 743,
+              "state": "PENDING",
+              "suspicious": false
+            }
+          ],
+          "gaps_total": 64,
+          "gaps_truncated": false,
+          "highest_seq": 749,
+          "loss_ratio": 0.089333,
+          "lost": 67,
+          "pending": 4,
+          "received": 679,
+          "tail_unknown": true,
+          "too_old_arrivals": 0
+        }
+      ],
+      "expected": 1500,
+      "loss_ratio": 0.09,
+      "lost": 135,
+      "missing_epochs": [],
+      "pending": 4
+    },
+    "TURBINE-01": {
+      "epochs": [
+        {
+          "epoch": 1,
+          "expected": 1500,
+          "gaps": [
+            {
+              "count": 1,
+              "first": 27,
+              "last": 27,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 32,
+              "last": 32,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 69,
+              "last": 69,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 2,
+              "first": 78,
+              "last": 79,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 95,
+              "last": 95,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 2,
+              "first": 98,
+              "last": 99,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 110,
+              "last": 110,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 2,
+              "first": 154,
+              "last": 155,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 180,
+              "last": 180,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 197,
+              "last": 197,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 211,
+              "last": 211,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 214,
+              "last": 214,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 234,
+              "last": 234,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 248,
+              "last": 248,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 253,
+              "last": 253,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 2,
+              "first": 275,
+              "last": 276,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 280,
+              "last": 280,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 289,
+              "last": 289,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 298,
+              "last": 298,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 309,
+              "last": 309,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 312,
+              "last": 312,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 323,
+              "last": 323,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 329,
+              "last": 329,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 335,
+              "last": 335,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 348,
+              "last": 348,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 372,
+              "last": 372,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 375,
+              "last": 375,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 381,
+              "last": 381,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 391,
+              "last": 391,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 393,
+              "last": 393,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 395,
+              "last": 395,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 417,
+              "last": 417,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 425,
+              "last": 425,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 440,
+              "last": 440,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 455,
+              "last": 455,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 465,
+              "last": 465,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 473,
+              "last": 473,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 487,
+              "last": 487,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 501,
+              "last": 501,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 507,
+              "last": 507,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 520,
+              "last": 520,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 532,
+              "last": 532,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 535,
+              "last": 535,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 538,
+              "last": 538,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 567,
+              "last": 567,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 581,
+              "last": 581,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 593,
+              "last": 593,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 603,
+              "last": 603,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 607,
+              "last": 607,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 613,
+              "last": 613,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 645,
+              "last": 645,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 650,
+              "last": 650,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 660,
+              "last": 660,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 663,
+              "last": 663,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 674,
+              "last": 674,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 2,
+              "first": 688,
+              "last": 689,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 694,
+              "last": 694,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 701,
+              "last": 701,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 708,
+              "last": 708,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 721,
+              "last": 721,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 2,
+              "first": 743,
+              "last": 744,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 751,
+              "last": 751,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 780,
+              "last": 780,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 816,
+              "last": 816,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 818,
+              "last": 818,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 821,
+              "last": 821,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 827,
+              "last": 827,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 829,
+              "last": 829,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 832,
+              "last": 832,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 835,
+              "last": 835,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 850,
+              "last": 850,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 885,
+              "last": 885,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 889,
+              "last": 889,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 894,
+              "last": 894,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 900,
+              "last": 900,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 905,
+              "last": 905,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 907,
+              "last": 907,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 918,
+              "last": 918,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 921,
+              "last": 921,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 924,
+              "last": 924,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 2,
+              "first": 944,
+              "last": 945,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 952,
+              "last": 952,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 961,
+              "last": 961,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 963,
+              "last": 963,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 2,
+              "first": 968,
+              "last": 969,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 978,
+              "last": 978,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 1001,
+              "last": 1001,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 1010,
+              "last": 1010,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 1020,
+              "last": 1020,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 2,
+              "first": 1023,
+              "last": 1024,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 1039,
+              "last": 1039,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 1055,
+              "last": 1055,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 1063,
+              "last": 1063,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 1067,
+              "last": 1067,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 1079,
+              "last": 1079,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 1114,
+              "last": 1114,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 1122,
+              "last": 1122,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 2,
+              "first": 1131,
+              "last": 1132,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 1151,
+              "last": 1151,
+              "state": "LOST",
+              "suspicious": false
+            },
+            {
+              "count": 1,
+              "first": 1159,
+              "last": 1159,
+              "state": "LOST",
+              "suspicious": false
+            }
+          ],
+          "gaps_total": 131,
+          "gaps_truncated": true,
+          "highest_seq": 1499,
+          "loss_ratio": 0.091333,
+          "lost": 137,
+          "pending": 5,
+          "received": 1358,
+          "tail_unknown": true,
+          "too_old_arrivals": 0
+        }
+      ],
+      "expected": 1500,
+      "loss_ratio": 0.091333,
+      "lost": 137,
+      "missing_epochs": [],
+      "pending": 5
+    }
+  },
+  "window": 64
+}
