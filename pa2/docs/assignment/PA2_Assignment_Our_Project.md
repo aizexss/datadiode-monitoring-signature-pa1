@@ -103,7 +103,7 @@ How to read: the sections follow the stages of the assignment. Each stage starts
 | AC-06 Missing epoch | FR-5 | e1 and e3 present | `missing_epochs` = [2] |
 | AC-07 Arrived too late | FR-6 | 0..2, 4..80 + TOO_OLD for seq 3 | `[3,3]` LOST; `too_old_arrivals` 1 |
 | AC-08 Huge jump | FR-2, 7, NFR-2 | 0 and 2^64 − 1 | one LOST and one PENDING range, suspicious; < 1 s |
-| AC-09 Bounded output | FR-8, NFR-3 | 2 000 one-value gaps, `max_gaps` 100 | 100 ranges, truncated, lost 2 000 |
+| AC-09 Bounded output | FR-8, NFR-3 | 2 000 one-value gaps, `max_gaps` 100 | 100 ranges listed, truncated; 2 000 gaps in total = 1 968 LOST + 32 PENDING |
 | AC-10 Reproducibility | NFR-1 | AC-05 rows in 5 orders + a duplicate | 5 identical reports |
 | AC-11 Invalid input | FR-9 | seq −1, 2^64, epoch 2^32, empty source, seq "5"; W = 0 | error naming the row |
 | AC-12 API | FR-10 | `GET /gaps` with good and bad queries, POST | 200 / 400 / 404 / 405 as specified |
