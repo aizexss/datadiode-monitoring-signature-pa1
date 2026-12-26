@@ -13,6 +13,7 @@ still *pending* (the replay window can still accept the frame) or *lost*, and th
 | Deliverable | Location |
 |---|---|
 | Report (PDF) | [`docs/report/PA2_Report.pdf`](docs/report/PA2_Report.pdf) |
+| Assignment structure applied to this project (stage by stage) | [`docs/assignment/PA2_Assignment_Our_Project.pdf`](docs/assignment/PA2_Assignment_Our_Project.pdf) |
 | Prototype observation | [`results/observation.txt`](results/observation.txt) (`results/observation.py`) |
 | Draft specification (before AI review) | [`docs/spec_draft_v0.md`](docs/spec_draft_v0.md) |
 | AI-assisted clarification: prompt, verbatim answer, decisions | [`ai_logs/pa2/`](ai_logs/pa2/) |
