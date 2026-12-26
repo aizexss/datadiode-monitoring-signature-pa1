@@ -56,3 +56,5 @@ colgroup col{width:auto !important}
 td:first-child{white-space:nowrap}
 .wrapfirst td:first-child{white-space:normal}
 figure{break-inside:avoid}
+.figland{page:land}
+.figland figure img{width:100%}

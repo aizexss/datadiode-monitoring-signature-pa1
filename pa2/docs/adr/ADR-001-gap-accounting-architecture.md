@@ -29,17 +29,17 @@ The report is computed on request from the database snapshot; nothing is stored.
 | Criterion | Option A: tracker in the receive path | Option B: read-side reader + pure analyzer |
 |---|---|---|
 | NFR-4: PA1 receive path unchanged | Changes `Store.apply()` and adds a second state file; a fault in the tracker can stop or slow the receiver; PA1 checks must be re-argued | No line of the receive path changes; C7 only reads, through a read-only SQLite connection |
-| NFR-1: reproducibility (same snapshot → same report) | The state depends on arrival order and on the saved file; after a crash the state file and the database can disagree | The report is a function of the snapshot only; row order is irrelevant (sorting) |
+| NFR-1: reproducibility (same snapshot → same report) | A correct tracker gives the same gaps, but its state lives in a second file that must be kept consistent with the database; after a crash between commit and save they can disagree (the same problem C6 had to solve in PA1) | The report is a function of the snapshot only; row order is irrelevant (sorting) |
 | Survives a receiver restart | Needs its own save/load, checksum and rebuild path (as C6 did in PA1) | Nothing to restore: the database is the single source of truth |
-| Verification of the rules (AC-01…AC-11) | Tests must drive `Store.apply()` with signed frames or a mock store | Rules are checked on small in-memory lists, no database, no keys |
+| Verification of the rules (AC-01…AC-11) | The tracker logic can be unit-tested alone, but its persistence, rebuild and integration with `Store.apply()` need signed frames and a database | Rules are checked on small in-memory lists, no database, no keys |
 | Trust boundary | Tracker runs inside the receive path and sees every FORWARD, including future code paths | Reader only sees what is already stored (authenticated, accepted); it cannot write |
-| Cost per report | O(1) — state is ready | O(N log N) for N stored records (8.5 ms for the 2 720 demo records); NFR-2 allows < 1 s |
+| Cost per report | O(1) — state is ready | O(N log N) for N stored records (about 3 ms for the 2 720 demo records, `results/ac_results.md`); NFR-2 allows < 1 s |
 | Real-time alerts (push when a gap becomes LOST) | Natural: the tracker sees the transition | Not available; the operator polls `/gaps` |
 | Implementation effort | One component, but persistence and rebuild logic | Three small components and a row format between reader and analyzer |
 
 ## Decision
 
-**Option B.** The deciding criteria are NFR-4 and NFR-1: the PA1 receive path stays byte-for-byte
+**Option B.** The criteria are not equally weighted: NFR-4 and NFR-1 weigh most, because the receive path is the security-critical, already verified part, and a non-reproducible report cannot be checked against the specification. These two decide: the PA1 receive path stays byte-for-byte
 the same and keeps its verified behaviour, and the report is a pure function of a database
 snapshot, so every acceptance check is a deterministic test on a small list. The extra cost per
 report is within NFR-2 for the project's data volume.

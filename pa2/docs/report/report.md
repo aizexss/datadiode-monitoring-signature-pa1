@@ -2,7 +2,7 @@
 <p class="tp-course">AI-Assisted Software Development</p>
 <p class="tp-kind">Practical Assignment 2<br>Specification-Driven Software Development: Architecture Design, Threat Modeling, and Implementation of the Research Module</p>
 <p class="tp-title">Gap Accounting at the Receiving Side of a One-Way Telemetry Channel</p>
-<p class="tp-sub">Report on module C7 of the project «Duplicate Detection and Authenticity Verification of Telemetry at the Receiving Side of a One-Way Channel»</p>
+<p class="tp-sub">Report on module C7 of the project “Duplicate Detection and Authenticity Verification of Telemetry at the Receiving Side of a One-Way Channel”</p>
 <table class="tp-meta">
 <tr><td>Student</td><td>Aibar Ibragimov</td></tr>
 <tr><td>Group</td><td>SSE-2601M</td></tr>
@@ -34,12 +34,12 @@ Full text: `docs/specification.md`. Draft before AI review: `docs/spec_draft_v0.
 | FR-2 | Latest epoch: `PENDING` if `seq > H − W`, `LOST` if `seq ≤ H − W`; older epoch: all `LOST`; a range never mixes states |
 | FR-3 | Loss ratio = lost / (H + 1) per epoch, pooled per source; pending not counted; 6 decimals |
 | FR-4 | Seq after H is unobservable: `tail_unknown: true`; counts are a lower bound |
-| FR-5 | Absent epochs between stored ones listed in `missing_epochs` (≤ `max_gaps`), not counted |
+| FR-5 | Absent epochs between stored ones listed in `missing_epochs` (≤ `max_gaps`) with exact `missing_epochs_total` and a truncation flag; not counted |
 | FR-6 | Missing seq with an authentic `TOO_OLD` rejection stays missing, counted in `too_old_arrivals`; unverified frames never used |
-| FR-7 | A range longer than `jump_alert` is marked `suspicious` but still reported and counted |
+| FR-7 | A missing range (before the FR-2 split) longer than `jump_alert` is marked `suspicious` on all its parts, still reported and counted |
 | FR-8 | At most `max_gaps` ranges per epoch; counts always exact; `gaps_truncated` flag |
 | FR-9 | Invalid stored row → `GapInputError` naming the row, no partial report; invalid parameters → `ValueError`; duplicate rows counted once |
-| FR-10 | `GET /gaps` 200; `?source=X` only X, 404 if unknown; `max_gaps` not 1…1000 → 400; other methods 405; invalid stored data → 500 |
+| FR-10 | `GET /gaps` 200; `?source=X` only X, 404 if unknown; `max_gaps` not 1…1000 → 400; other methods 405; invalid stored data → 500; no DB file → 503; W configured and echoed |
 
 **Non-functional requirements.** NFR-1 *Reproducibility*: same snapshot and parameters → byte-identical JSON, independent of row order. NFR-2 *Performance*: < 1 s for the demo database (3 000 records) and for one gap of 2^64 − 2 values. NFR-3 *Bounded output*: ≤ `max_gaps` ranges per epoch. NFR-4 *PA1 unchanged*: C7 only reads; 193 PA1 tests pass; demo export SHA-256 stays `19b35d6b…665f6`; the database file does not change.
 
@@ -51,13 +51,13 @@ The draft (module description + FR/NFR) was given to **Claude Sonnet 5.5** as a 
 
 | Original statement | Question identified during review | Clarified requirement |
 |---|---|---|
-| «Late frames must not be reported as lost» (draft FR-3) | For `e0: 0, 1, 3..40` seq 2 is 38 behind the top. Reading R2 (reorder bound 16) gives *lost*; reading R3 (window 64) gives *pending*. The expected result changes. | FR-2: `PENDING` while `seq > H − W`, `LOST` when `seq ≤ H − W` or in an older epoch, because only then can the replay window never accept the frame. For this input with W = 64: seq 2 is PENDING, lost 0. |
-| «reports the missing sequence numbers» (draft FR-1) | For `e0: 3, 4, 5`: counting from 0 gives 3 missing (50 %), from the first stored seq 0 missing. For `e0: 0, 1000000` a flat list has 999 999 entries. | Count from seq 0 in each epoch (the sender resets to 0); report ranges; tail unknown (FR-4); bounded list (FR-8). |
-| «handles the new epoch correctly» (draft FR-4) | For `e0: 0,1,2,5..9; e1: 0..9` per-epoch accounting gives 2 lost; merging by seq gives 0. | Per-epoch accounting; every gap of an older epoch is final (FR-2); absent epochs listed, not counted (FR-5). |
+| “Late frames must not be reported as lost” (draft FR-3) | For `e0: 0, 1, 3..40` seq 2 is 38 behind the top. Reading R2 (reorder bound 16) gives *lost*; reading R3 (window 64) gives *pending*. The expected result changes. | FR-2: `PENDING` while `seq > H − W`, `LOST` when `seq ≤ H − W` or in an older epoch, because only then can the replay window never accept the frame. For this input with W = 64: seq 2 is PENDING, lost 0. |
+| “reports the missing sequence numbers” (draft FR-1) | For `e0: 3, 4, 5`: counting from 0 gives 3 missing (50 %), from the first stored seq 0 missing. For `e0: 0, 1000000` a flat list has 999 999 entries. | Count from seq 0 in each epoch (the sender resets to 0); report ranges; tail unknown (FR-4); bounded list (FR-8). |
+| “handles the new epoch correctly” (draft FR-4) | For `e0: 0,1,2,5..9; e1: 0..9` per-epoch accounting gives 2 lost; merging by seq gives 0. | Per-epoch accounting; every gap of an older epoch is final (FR-2); absent epochs listed, not counted (FR-5). |
 
 </div>
 
-The wording changes the expected result: under the draft an operator could get «2 lost» or «0 lost» for the same data. The reviewer's question 14 («against what will the figure be checked?») led to AC-13 (comparison with the sender's send log).
+The wording changes the expected result: under the draft an operator could get “2 lost” or “0 lost” for the same data. The reviewer's question 14 (“against what will the figure be checked?”) led to AC-13 (comparison with the sender's send log).
 
 ### 2.2 Acceptance criteria (fixed before implementation, commit `9bb29be`)
 
@@ -70,14 +70,14 @@ Default: one source, epoch 1, W = 64; `a..b` = every seq from a to b.
 | AC-03 | boundary | (a) 0..9, 11..74; (b) 0..9, 11..73 | (a) `[10,10]` LOST; (b) `[10,10]` PENDING |
 | AC-04 | boundary | 3..80 | `[0,2]` LOST, count 3 |
 | AC-05 | normal | epoch 1: 0,1,2,5..9; epoch 2: 0..9 | epoch 1 `[3,4]` LOST; epoch 2 none; lost 2/20, ratio 0.1 |
-| AC-06 | boundary | epoch 1: 0..4; epoch 3: 0..4 | `missing_epochs` [2]; expected 10 |
+| AC-06 | boundary | (a) epoch 1: 0..4; epoch 3: 0..4; (b) epochs 0 and 2^32 − 1, `max_gaps` 3 | (a) `missing_epochs` [2], expected 10; (b) [1, 2, 3], total 2^32 − 2, truncated |
 | AC-07 | normal | 0..2, 4..80 + TOO_OLD (S,1,3) | `[3,3]` LOST; `too_old_arrivals` 1 |
-| AC-08 | boundary | 0 and 2^64 − 1 | `[1, 2^64−65]` LOST (suspicious) + `[2^64−64, 2^64−2]` PENDING; < 1 s |
+| AC-08 | boundary | (a) 0 and 2^64 − 1; (b) missing ranges of 4 096 and 4 097 values | (a) `[1, 2^64−65]` LOST + `[2^64−64, 2^64−2]` PENDING, both suspicious; < 1 s; (b) not suspicious / suspicious |
 | AC-09 | boundary | 0, 2, …, 4000; `max_gaps` 100 | 100 ranges listed, `gaps_total` 2000, truncated |
 | AC-10 | NFR | AC-05 rows in 5 random orders + a duplicate | 5 byte-identical reports |
-| AC-11 | invalid | seq −1, seq 2^64, epoch 2^32, source "", seq "5"; W = 0 | `GapInputError` naming the row; `ValueError` |
-| AC-12 | invalid/normal | `/gaps`, `?source=BOILER-01`, `?source=NOPE`, `max_gaps` 0 / abc / 1001, POST | 200, 200, 404, 400, 400, 400, 405 |
-| AC-13 | system | demo seed 42 n 1500, also with BOILER-01 restart before record 750 | reported LOST ∪ PENDING = (sent − stored) with seq ≤ H, per source and epoch |
+| AC-11 | invalid | seq −1, seq 2^64, epoch 2^32, empty source, seq as text `"5"`; W = 0 | `GapInputError` naming the row; `ValueError` |
+| AC-12 | invalid/normal | `/gaps`, `?source=BOILER-01`, `?source=NOPE`, `max_gaps` 0 / abc / 1001, POST; tampered DB | 200, 200, 404, 400, 400, 400, 405; 500 |
+| AC-13 | system | demo seed 42 n 1500, also with BOILER-01 restart before record 750 | reported LOST ∪ PENDING = (sent − stored) with seq ≤ H, per source and epoch; report < 1 s |
 | AC-14 | NFR | PA1 suite; demo; DB file before/after a report | 193 pass; export `19b35d6b…`; file SHA-256 unchanged |
 
 ## 3. Architecture Decision
@@ -91,17 +91,21 @@ ADR: `docs/adr/ADR-001-gap-accounting-architecture.md`.
 | Criterion (requirement) | Option A | Option B |
 |---|---|---|
 | PA1 receive path unchanged (NFR-4) | `Store.apply()` changes; a tracker fault can stop the receiver | no line of the receive path changes; read-only connection |
-| Same snapshot → same report (NFR-1) | state depends on arrival order and a state file that can disagree with the DB after a crash | pure function of the snapshot, order-independent |
+| Same snapshot → same report (NFR-1) | same gaps, but kept in a second state file that can disagree with the DB after a crash | pure function of the snapshot, order-independent |
 | Survives receiver restart | needs save/load, checksum, rebuild (as C6 in PA1) | nothing to restore: the DB is the single source of truth |
-| Verifying rules AC-01…AC-11 | needs signed frames or a mocked store | small in-memory lists, no DB, no keys |
-| Cost per report | O(1) | O(N log N); 8.5 ms for 2 720 records (NFR-2 allows 1 s) |
+| Verifying rules AC-01…AC-11 | logic testable alone; persistence and integration need signed frames and a DB | small in-memory lists, no DB, no keys |
+| Cost per report | O(1) | O(N log N); about 3 ms for 2 720 records (NFR-2 allows 1 s) |
 | Push alert when a gap becomes LOST | natural | not available (operator polls) |
 
 </div>
 
-**Decision: Option B.** NFR-4 and NFR-1 decide: the verified PA1 path keeps its behaviour byte-for-byte, and every acceptance check is a deterministic test on a small list. **Benefit:** a defect in C7 can at worst produce a wrong or refused report, never a lost or forged record. **Accepted limitation:** every report rescans the stored identifiers, there are no push alerts, and the report is a snapshot. **Option A would become preferable** if the receiver deleted old records (retention would make deleted records look missing), if the database grew so large that a full scan broke NFR-2, or if operators needed an alarm at the moment a gap becomes LOST.
+**Decision: Option B.** NFR-4 and NFR-1 are weighted highest and decide: the verified PA1 path keeps its behaviour byte-for-byte, and every acceptance check is a deterministic test on a small list. **Benefit:** a defect in C7 can at worst produce a wrong or refused report, never a lost or forged record. **Accepted limitation:** every report rescans the stored identifiers, there are no push alerts, and the report is a snapshot. **Option A would become preferable** if the receiver deleted old records (retention would make deleted records look missing), if the database grew so large that a full scan broke NFR-2, or if operators needed an alarm at the moment a gap becomes LOST.
 
-<figure><img src="img/fig_architecture.svg" alt="Architecture"><figcaption>Fig. 1. Data sources and recipients, components, labelled data flows and trust boundaries TB1 (channel → verifier) and TB2 (operator network → API). Green: C7 (PA2). Blue: PA1 receive path, unchanged.</figcaption></figure>
+<div class="figland">
+
+<figure><img src="img/fig_architecture.svg" alt="Architecture"><figcaption>Fig. 1. Data sources and recipients, components, labelled data flows and trust boundaries TB1 (channel → verifier) and TB2 (operator network → API). Green: C7 (PA2). Blue: PA1 receive path, unchanged. Dashed: local CLI that calls C7a and C7b without HTTP.</figcaption></figure>
+
+</div>
 
 ## 4. Threat Model
 
@@ -109,15 +113,16 @@ Full table: `docs/threat_model.md`. Trust boundaries: **TB1**, where untrusted U
 
 | ID | Threat | Component | Consequence | Control | Verification |
 |---|---|---|---|---|---|
-| T1 | Forged or corrupted frame with huge seq / foreign source | C7a (input) | false gap of ~2^64, false LOST alarm, wrong ratio | C7a reads only `records` and TOO_OLD entries with the verified source label; quarantined frames never used | `test_t1…`: frame with seq 2^64−1 signed by attacker → quarantined, `highest_seq` 9, no gaps; AC-13 on runs with 5 % forgeries |
+| T1 | Forged or corrupted frame with huge seq / foreign source | C7a (input) | false gap of ~2^64, false LOST alarm, wrong ratio | C7a reads only `records` and TOO_OLD entries with the verified source label; quarantined frames never used | `test_t1…`: frame with seq 2^64−1 signed by attacker → quarantined, `highest_seq` 9, no gaps; `test_t1_unverified_too_old…`: TOO_OLD rows labelled “(unverified)” are not read (fails without the filter); AC-13 with 5 % forgeries |
 | T2 | Many gaps or one enormous gap | C7b, C7c | memory/CPU exhaustion, huge response | ranges never enumerated; ≤ `max_gaps` (≤ 1000) per epoch; `suspicious` flag | AC-08 (< 1 s), AC-09, `test_t2…` |
-| T3 | Malformed query (`max_gaps=10^9`, repeated params) | C7c | oversized response, exception | strict `[0-9]{1,4}` and 1…1000; each param once; `source` only compared, never in SQL | AC-12 |
+| T3 | Malformed query (`max_gaps=10^9`, repeated params, odd `source` text) | C7c | oversized response, exception | strict `[0-9]{1,4}` and 1…1000; each param once; `source` only compared, never in SQL | AC-12; `test_t3…` (SQL-like, NUL, 5 000-char source → 404, DB unchanged) |
 | T4 | Report path writes to or locks the DB | C7a | loss of records that a diode cannot resend | SQLite `mode=ro`, `SELECT` only, one read transaction | `test_t4…` (DELETE → error); AC-14 file hash unchanged |
-| T5 | Tampered or damaged rows | C7b | misleading report | row validation, fail closed (`GapInputError` → HTTP 500) | AC-11; `test_t5…` (seq stored as text → 500) |
-| T6 | Replay of captured older-epoch frames to «fill» gaps | C6, C7b | hidden loss | C6 rejects as TOO_OLD; C7b counts `too_old_arrivals`, keeps LOST | AC-05, AC-07, restart run (1 TOO_OLD counted) |
+| T5 | Tampered or damaged rows | C7b | misleading report | row validation, fail closed (`GapInputError` → HTTP 500) | AC-11, AC-12 (tampered DB → 500); `test_t5…` |
+| T6 | Replay of captured older-epoch frames to “fill” gaps | C6, C7b | hidden loss | C6 rejects as TOO_OLD; C7b counts `too_old_arrivals`, keeps LOST | `test_t6…`: withheld epoch-1 frame replayed after epoch 2 → TOO_OLD, `[2,2]` stays LOST; AC-05, AC-07 |
 | T7 | Anyone reads the report | API server | loss patterns disclosed | binds 127.0.0.1 by default; GET only | `test_t7…` |
+| T8 | W differs from the receiver's window (misconfiguration) | C7c → C7b | wrong PENDING/LOST states | W set explicitly for the server (`gap_window`), echoed in every report | `test_t8…`: W 64 / 8 echoed; W 8 gives fewer PENDING |
 
-Residual risks: no API authentication; a plausible but false row inserted by someone with file access is not detected (would need signed records or a hash chain); tail loss is not measured. **Control carried into PA5:** T1, «only authenticated identifiers enter gap accounting».
+Residual risks: no API authentication; ranges are bounded per epoch, not per response, and parallel requests are not rate-limited; a plausible but false row inserted by someone with file access is not detected (would need signed records or a hash chain); tail loss is not measured. **Control carried into PA5:** T1, “only authenticated identifiers enter gap accounting”.
 
 ## 5. Implementation and Verification
 
@@ -136,11 +141,11 @@ Residual risks: no API authentication; a plausible but false row inserted by som
 
 </div>
 
-**Working scenario.** `run_demo --seed 42 --n 1500 --restart BOILER-01:750 --gaps`: C1 signs 3 000 frames and BOILER-01 restarts (epoch 1 → 2); C2 distorts the stream; C3/C4/C6 store 2 719 records and reject one authentic epoch-1 frame as TOO_OLD; C7a reads the identifiers and that one TOO_OLD entry; C7b reports for BOILER-01 epoch 1 68 LOST (`too_old_arrivals` 1) and epoch 2 67 LOST and 4 PENDING near the top (source ratio 0.09); C7c returns the JSON.
+**Working scenario.** `run_demo --seed 42 --n 1500 --restart BOILER-01:750 --gaps`: C1 signs 3 000 frames and BOILER-01 restarts (epoch 1 → 2); C2 distorts the stream; C3/C4/C6 store 2 719 records and reject one authentic epoch-1 frame as TOO_OLD; C7a reads the identifiers and that one TOO_OLD entry; for BOILER-01, C7b reports 68 LOST values in epoch 1 (`too_old_arrivals` 1), and 67 LOST and 4 PENDING values in epoch 2 (source ratio 0.09); C7c returns the JSON.
 
 ### 5.2 Verification results
 
-All checks: `python results/verify_ac.py` (commit `b1e49b9`, Python 3.13.18) → `results/ac_results.md` with input, expected, actual and status for every criterion; the same checks are pytest tests in `tests/pa2/`. Full suite: **240 passed** (193 PA1 + 47 PA2).
+All checks: `python results/verify_ac.py` (commit `0fe2845`, Python 3.13.18) → `results/ac_results.md` with input, expected, actual and status for every criterion; the same checks are pytest tests in `tests/pa2/`. Full suite: **265 passed** (193 PA1 + 72 PA2).
 
 | AC | Actual result (short) | Status |
 |---|---|---|
@@ -149,33 +154,35 @@ All checks: `python results/verify_ac.py` (commit `b1e49b9`, Python 3.13.18) →
 | AC-03 | (a) LOST 1/0; (b) PENDING 0/1 | PASS |
 | AC-04 | `[0,2]` LOST, 3 | PASS |
 | AC-05 | epoch 1 `[3,4]` LOST; epoch 2 none; 2/20, 0.1 | PASS |
-| AC-06 | `missing_epochs` [2], expected 10 | PASS |
+| AC-06 | (a) [2], total 1, expected 10; (b) [1, 2, 3], total 2^32 − 2, truncated | PASS |
 | AC-07 | `[3,3]` LOST, too_old_arrivals 1 | PASS |
-| AC-08 | two ranges as specified, `suspicious` [true, false], under 1 s | PASS |
+| AC-08 | (a) two ranges as specified, `suspicious` [true, true], under 1 s; (b) 4 096 → false, 4 097 → true | PASS |
 | AC-09 | 100 listed, gaps_total 2000, truncated | PASS |
 | AC-10 | 5 / 5 identical | PASS |
 | AC-11 | five `GapInputError row #2`; W = 0 → `ValueError` | PASS |
-| AC-12 | 200, 200 (only BOILER-01), 404, 400, 400, 400, 405 | PASS |
-| AC-13 | plain run: BOILER-01 138 = 138, TURBINE-01 142 = 142; restart run: BOILER-01/1 68 = 68, BOILER-01/2 71 = 71, TURBINE-01 142 = 142; sets equal; undetectable tail 0 | PASS |
+| AC-12 | 200 (both sources), 200 (only BOILER-01), 404, 400, 400, 400, 405; tampered DB 500 | PASS |
+| AC-13 | plain run: BOILER-01 138 = 138, TURBINE-01 142 = 142; restart run: BOILER-01/1 68 = 68, BOILER-01/2 71 = 71, TURBINE-01 142 = 142; sets equal; undetectable tail 0; demo report 3.1 ms | PASS |
 | AC-14 | 193 PA1 tests passed; export `19b35d6b…665f6`; DB file unchanged | PASS |
 
-Additional measurements: report on the demo database in 8.5 ms (NFR-2). All 7 threat controls are verified: T1, T2, T4, T5 and T7 by dedicated tests (`tests/pa2/test_gap_system.py`), T3 by AC-12, T6 by AC-05, AC-07 and the restart run. The prepared inputs in `examples/` (one file per criterion) reproduce AC-02…AC-11 through the command line `python -m owtel.gap_report --input …` (`tests/pa2/test_gap_cli.py`).
+All 8 threat controls have dedicated tests in `tests/pa2/test_gap_system.py` (T1 two tests, T2–T8 one each), in addition to the acceptance checks named in §4. The prepared inputs in `examples/` (files for AC-01…AC-11) reproduce those criteria through `python -m owtel.gap_report --input …`; every file is run by `tests/pa2/test_gap_cli.py`.
 
 ### 5.3 Defects and corrections
 
 **D1 (found by AC-08).** The Week 3 analyzer (commit `764e5d6`) classified a missing range only by its last value. For records 0 and 2^64 − 1 it returned one range `[1, 2^64−2]` PENDING with lost 0, where FR-2 requires `[1, 2^64−65]` LOST and `[2^64−64, 2^64−2]` PENDING. Correction: `_split()` cuts every range at `H − W` (commit `aba48d3`); repeated check AC-08 PASS. The demo runs were not affected (no gap crossed the threshold), so AC-13 alone would not have revealed it, which justifies the boundary criterion. Reproduction steps: `results/defects.md`.
 
-**Requirement changes during development** (original wording kept in `specification.md` §8). FR-5 gained the bound «at most `max_gaps`», because epochs 0 and 2^32 − 1 would have produced a list of 4.29 billion entries. FR-8 now echoes `max_gaps` and `jump_alert`, so that a saved report can be reproduced. FR-10 gained the 503 answer for a store without a database file (found in the final quality review).
+**D2 (found by the independent review).** `suspicious` (FR-7) was decided on each part after the split at `H − W`: records 0 and 4102 leave a missing range of 4 101 values (> `jump_alert` 4 096), split into LOST 4 038 and PENDING 63, and neither part was flagged. Correction: the flag is computed once per missing range before `_split()`; FR-7 wording made explicit, AC-08 (b) added for the boundary 4 096 / 4 097. Repeated check: AC-08 PASS.
+
+**Requirement changes during development** (original wording kept in `specification.md` §8). FR-5 gained the bound “at most `max_gaps`”, because epochs 0 and 2^32 − 1 would have produced a list of 4.29 billion entries. FR-8 now echoes `max_gaps` and `jump_alert`, so that a saved report can be reproduced. FR-5 also reports the exact number of absent epochs. FR-10 gained the 503 answer for a store without a database file and an explicit W. AC-06, AC-08, AC-12 and AC-13 were extended where the reviews found requirements without a check (NFR-2 time on the demo database, the 500 case, the FR-5 bound).
 
 ### 5.4 Use of AI and Development Log
 
-The Development Log continues PA1 (`docs/devlog.md`, rows 15–24, Appendix A: task, criteria, model, context, times for implementation, verification and correction, defects, decision). Stage 2 used Claude Sonnet 5.5 as an independent reviewer with only the prompt as context. At the author's request the specification text, code, tests and documents of PA2 were prepared in one session with Claude Opus 5.5; the log records this, with session wall-clock times. All results above are actual run results from the repository.
+The Development Log continues PA1 (`docs/devlog.md`, rows 15–25, Appendix A: task, criteria, model, context, times for implementation, verification and correction, defects, decision). Stage 2 used Claude Sonnet 5.5 as an independent reviewer with only the prompt as context. At the author's request the specification text, code, tests and documents of PA2 were prepared in one session with Claude Opus 5.5; the log records this, with session wall-clock times. All results above are actual run results from the repository.
 
 ## 6. Conclusions
 
 **Requirements met.** C7 tells the operator which records never arrived, per source and epoch, and whether each gap is final: on the PA1 demo it reports the 280 missing records and matches the sender's send log exactly (AC-13), including a sender restart. All 14 acceptance criteria pass, the PA1 receive path is unchanged (AC-14), and the threat controls are verified by tests.
 
-**How requirements shaped the architecture.** The clarified rule «LOST exactly when the replay window can no longer accept the frame» ties C7 to the receiver's stored state, not to assumptions about the channel. Together with NFR-4 (the verified receive path stays as it is) and NFR-1 (reproducibility) this made the read-only reader plus pure analyzer (Option B) preferable to a tracker inside the receive path.
+**How requirements shaped the architecture.** The clarified rule “LOST exactly when the replay window can no longer accept the frame” ties C7 to the receiver's stored state, not to assumptions about the channel. Together with NFR-4 (the verified receive path stays as it is) and NFR-1 (reproducibility) this made the read-only reader plus pure analyzer (Option B) preferable to a tracker inside the receive path.
 
 **Remaining limitations.** Tail loss and entirely lost epochs are only signalled, not measured; a heartbeat carrying the last sent seq would be needed. Each report rescans the stored identifiers (fine for this data volume; Option A if retention or scale demand it). There is no push alert and no API authentication (loopback only). The verification uses a software channel simulation with synthetic data; there are no hardware measurements.
 

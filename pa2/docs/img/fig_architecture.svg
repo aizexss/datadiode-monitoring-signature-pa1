@@ -24,7 +24,7 @@
   <rect x="215" y="110" width="150" height="70" rx="6" fill="#fff" stroke="#555"/>
   <text x="290" y="136" font-size="13" text-anchor="middle" font-weight="bold">One-way channel</text>
   <text x="290" y="153" font-size="11" text-anchor="middle">C2 ChannelSim (seed)</text>
-  <text x="290" y="168" font-size="11" text-anchor="middle">drop, dup, reorder, forge</text>
+  <text x="290" y="168" font-size="11" text-anchor="middle">drop, corrupt, dup, reorder, forge</text>
 
   <rect x="430" y="110" width="150" height="70" rx="6" fill="#fff" stroke="#245"/>
   <text x="505" y="136" font-size="13" text-anchor="middle" font-weight="bold">C3 Verifier</text>
@@ -96,17 +96,23 @@
   <line x1="635" y1="372" x2="582" y2="372" stroke="#1a7" stroke-width="1.8" marker-end="url(#a)"/>
   <text x="608" y="335" font-size="10.5" text-anchor="middle">report dict</text>
   <line x1="582" y1="392" x2="635" y2="392" stroke="#1a7" stroke-width="1.8" marker-end="url(#a)"/>
-  <text x="608" y="440" font-size="10.5" text-anchor="middle">W, max_gaps</text>
+  <text x="608" y="440" font-size="10.5" text-anchor="middle">W (gap_window), max_gaps</text>
 
   <line x1="365" y1="372" x2="428" y2="372" stroke="#333" stroke-width="1.6" marker-end="url(#a)"/>
   <text x="290" y="315" font-size="10.5" text-anchor="middle">GET /gaps?source=&amp;max_gaps=</text>
   <text x="290" y="329" font-size="10.5" text-anchor="middle">(untrusted, crosses TB2)</text>
   <line x1="428" y1="400" x2="367" y2="400" stroke="#333" stroke-width="1.6" marker-end="url(#a)"/>
   <text x="290" y="440" font-size="10.5" text-anchor="middle">← JSON gap report</text>
-  <text x="290" y="453" font-size="10.5" text-anchor="middle">200 / 400 / 404 / 500</text>
+  <text x="290" y="453" font-size="10.5" text-anchor="middle">200 / 400 / 404 / 405 / 500 / 503</text>
 
+  <!-- CLI -->
+  <rect x="25" y="485" width="340" height="52" rx="6" fill="#fff" stroke="#555" stroke-dasharray="4 3"/>
+  <text x="195" y="505" font-size="12" text-anchor="middle" font-weight="bold">Operator CLI (local, no HTTP)</text>
+  <text x="195" y="522" font-size="10.5" text-anchor="middle">gap_report.py --db | --input file;  run_demo --gaps</text>
+  <line x1="365" y1="505" x2="890" y2="418" stroke="#1a7" stroke-width="1.3" stroke-dasharray="5 3" marker-end="url(#a)"/>
+  <text x="455" y="500" font-size="10" fill="#1a7">calls C7a + C7b directly</text>
   <!-- legend -->
   <text x="430" y="525" font-size="11" fill="#333">Threats (docs/threat_model.md): T1 forged ids → C7a input;  T2 gap flood → C7b/C7c;  T3 malformed query → C7c;</text>
-  <text x="430" y="542" font-size="11" fill="#333">T4 write through read path → C7a;  T5 tampered DB rows → C7b;  T6 replayed old epoch → C6/C7b;  T7 disclosure → API server.</text>
+  <text x="430" y="542" font-size="11" fill="#333">T4 write through read path → C7a;  T5 tampered DB rows → C7b;  T6 replayed old epoch → C6/C7b;  T7 disclosure → API server;  T8 wrong W → C7c/C7b.</text>
   <text x="430" y="565" font-size="11" fill="#555">Green = new in PA2. Blue = PA1 receive path, unchanged (NFR-4). Red dashed = trust boundary.</text>
 </svg>

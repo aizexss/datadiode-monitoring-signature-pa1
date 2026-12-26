@@ -1,4 +1,4 @@
-# PA2 — Specification-Driven Development of C7 «Gap Accounting»
+# PA2 — Specification-Driven Development of C7 “Gap Accounting”
 
 Practical Assignment 2 (AI-Assisted Software Development, weeks 3–4). Student: Aibar Ibragimov, SSE-2601M.
 Continues the PA1 project *Duplicate Detection and Authenticity Verification of Telemetry at the Receiving Side
@@ -19,10 +19,10 @@ still *pending* (the replay window can still accept the frame) or *lost*, and th
 | Specification, acceptance criteria AC-01…AC-14 | [`docs/specification.md`](docs/specification.md) |
 | ADR | [`docs/adr/ADR-001-gap-accounting-architecture.md`](docs/adr/ADR-001-gap-accounting-architecture.md) |
 | Architecture diagram + diagram-to-code mapping | [`docs/img/fig_architecture.svg`](docs/img/fig_architecture.svg), [`docs/architecture.md`](docs/architecture.md) |
-| Threat model (T1–T7; T1 is used in PA5) | [`docs/threat_model.md`](docs/threat_model.md) |
+| Threat model (T1–T8; T1 is used in PA5) | [`docs/threat_model.md`](docs/threat_model.md) |
 | Verification results (input, expected, actual, status) | [`results/ac_results.md`](results/ac_results.md), [`results/ac_results.json`](results/ac_results.json) |
 | Defects and corrections | [`results/defects.md`](results/defects.md) |
-| Development Log (rows 15–23 for PA2) | [`docs/devlog.md`](docs/devlog.md) |
+| Development Log (rows 15–25 for PA2) | [`docs/devlog.md`](docs/devlog.md) |
 | Defence script | [`docs/report/PA2_Defence_Script.pdf`](docs/report/PA2_Defence_Script.pdf) (source `.md`) |
 | Prepared input data (one file per criterion) | [`examples/`](examples/) |
 | Demo runs and gap reports | [`runs/`](runs/) |
@@ -40,14 +40,15 @@ still *pending* (the replay window can still accept the frame) or *lost*, and th
 
 ## Reproduce
 
-Tested with Python 3.13.18, cryptography 50.0.1, pytest 9.1.1 (Linux); the commands work on Windows `cmd` with
-`set PYTHONPATH=src` instead of the `export` line.
+Tested with Python 3.13.18, cryptography 50.0.1, pytest 9.1.1 (Linux); exact versions in `requirements-lock.txt`
+(`requirements.txt` gives the minimum versions). The commands work on Windows `cmd` with `set PYTHONPATH=src`
+instead of the `export` line.
 
 ```bash
 cd pa2
 python -m venv .venv && . .venv/bin/activate        # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-python -m pytest -q                                   # 240 passed (193 PA1 + 47 PA2)
+pip install -r requirements-lock.txt               # or requirements.txt (minimum versions)
+python -m pytest -q                                   # 265 passed (193 PA1 + 72 PA2)
 python -m pytest -q tests/pa2 -v                      # PA2 checks only
 python results/verify_ac.py                           # AC-01..AC-14 table -> results/ac_results.md (14/14 PASS)
 python results/observation.py                         # Stage 1 observation -> results/observation.txt
@@ -58,10 +59,10 @@ python -m owtel.gap_report --input examples/ac05_epoch_change.json     # module 
 python -m owtel.gap_report --db runs/demo.db --source BOILER-01 --max-gaps 5
 ```
 
-Gap report over HTTP (read-only API, 127.0.0.1):
+Gap report over HTTP (read-only API, 127.0.0.1; `gap_window` must equal the receiver's replay window, 64 in `run_demo`):
 
 ```bash
-python -c "from owtel.store import Store; from owtel.api import serve; serve(Store('runs/demo.db','api', window_path='runs/demo.db.window.state'))"
+python -c "from owtel.store import Store; from owtel.api import serve; serve(Store('runs/demo.db','api'), gap_window=64)"
 # in another terminal:
 curl "http://127.0.0.1:8000/gaps?source=BOILER-01&max_gaps=5"
 ```
@@ -70,4 +71,4 @@ curl "http://127.0.0.1:8000/gaps?source=BOILER-01&max_gaps=5"
 
 Stage 2 (requirement clarification) used Claude Sonnet 5.5 as a separate reviewer with no project context; the prompt
 and the answer are kept verbatim. At the author's request the rest of PA2 (specification text, code, tests,
-documents) was prepared with Claude Opus 5.5; details and times are in the Development Log, rows 15–23.
+documents) was prepared with Claude Opus 5.5; details and times are in the Development Log, rows 15–25.

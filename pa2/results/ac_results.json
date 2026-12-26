@@ -1,11 +1,12 @@
 {
   "meta": {
-    "commit": "b1e49b9",
+    "commit": "0fe2845",
     "demo_plain": {
       "export_sha256": "19b35d6b5d26635ab959977b6822c9815da4466d53c71ba243552494647665f6",
       "frames_sent": 3000,
       "records": 2720
     },
+    "demo_report_ms": 3.1,
     "demo_restart": {
       "export_sha256": "65a58184af874d2948683b5fdea74cadeef28f43fc0ba4a2eceb1792d12ab610",
       "frames_sent": 3000,
@@ -49,7 +50,7 @@
     "passed": 14,
     "platform": "Linux",
     "python": "3.13.18",
-    "seconds": 20.7,
+    "seconds": 20.4,
     "total": 14
   },
   "results": [
@@ -223,20 +224,36 @@
     {
       "ac": "AC-06 Missing epoch",
       "actual": {
-        "expected": 10,
-        "lost": 0,
-        "missing_epochs": [
+        "a_expected": 10,
+        "a_lost": 0,
+        "a_missing_epochs": [
           2
-        ]
+        ],
+        "a_total": 1,
+        "b_missing_epochs": [
+          1,
+          2,
+          3
+        ],
+        "b_total": 4294967294,
+        "b_truncated": true
       },
       "expected": {
-        "expected": 10,
-        "lost": 0,
-        "missing_epochs": [
+        "a_expected": 10,
+        "a_lost": 0,
+        "a_missing_epochs": [
           2
-        ]
+        ],
+        "a_total": 1,
+        "b_missing_epochs": [
+          1,
+          2,
+          3
+        ],
+        "b_total": 4294967294,
+        "b_truncated": true
       },
-      "input": "epoch 1: 0..4; epoch 3: 0..4",
+      "input": "(a) epoch 1: 0..4; epoch 3: 0..4; (b) epochs 0 and 2^32-1, max_gaps 3",
       "status": "PASS"
     },
     {
@@ -269,6 +286,12 @@
     {
       "ac": "AC-08 Huge jump",
       "actual": {
+        "b_4096_suspicious": [
+          false
+        ],
+        "b_4097_suspicious": [
+          true
+        ],
         "gaps": [
           [
             1,
@@ -287,11 +310,17 @@
         "pending": 63,
         "suspicious": [
           true,
-          false
+          true
         ],
         "under_1s": true
       },
       "expected": {
+        "b_4096_suspicious": [
+          false
+        ],
+        "b_4097_suspicious": [
+          true
+        ],
         "gaps": [
           [
             1,
@@ -310,11 +339,11 @@
         "pending": 63,
         "suspicious": [
           true,
-          false
+          true
         ],
         "under_1s": true
       },
-      "input": "records 0 and 2^64-1",
+      "input": "(a) records 0 and 2^64-1; (b) missing ranges of 4096 and 4097 values, jump_alert 4096",
       "status": "PASS"
     },
     {
@@ -398,24 +427,34 @@
       "ac": "AC-12 API",
       "actual": {
         "/gaps": 200,
+        "/gaps on tampered DB": 500,
         "/gaps?max_gaps=0": 400,
         "/gaps?max_gaps=1001": 400,
         "/gaps?max_gaps=abc": 400,
         "/gaps?source=BOILER-01": 200,
         "/gaps?source=NOPE": 404,
         "POST /gaps": 405,
+        "all_sources": [
+          "BOILER-01",
+          "TURBINE-01"
+        ],
         "filtered_sources": [
           "BOILER-01"
         ]
       },
       "expected": {
         "/gaps": 200,
+        "/gaps on tampered DB": 500,
         "/gaps?max_gaps=0": 400,
         "/gaps?max_gaps=1001": 400,
         "/gaps?max_gaps=abc": 400,
         "/gaps?source=BOILER-01": 200,
         "/gaps?source=NOPE": 404,
         "POST /gaps": 405,
+        "all_sources": [
+          "BOILER-01",
+          "TURBINE-01"
+        ],
         "filtered_sources": [
           "BOILER-01"
         ]
@@ -426,10 +465,12 @@
     {
       "ac": "AC-13 Ground truth",
       "actual": {
+        "demo_report_under_1s": true,
         "plain": true,
         "restart BOILER-01:750": true
       },
       "expected": {
+        "demo_report_under_1s": true,
         "plain": true,
         "restart BOILER-01:750": true
       },

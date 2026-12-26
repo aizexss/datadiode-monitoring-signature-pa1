@@ -10,9 +10,9 @@ Prepare before the defence (in `pa2/`): `pip install -r requirements.txt`; open 
 - A diode has no back channel, so only the receiver can tell the operator what to recover and whether a gap is final.
 
 ## 2. One requirement before and after AI clarification (1.5 min)
-- Draft: «Late frames must not be reported as lost.»
-- Sonnet 5.5 review (`ai_logs/pa2/clarification_response.md`, A1): for `0, 1, 3..40` seq 2 is *lost* if «late» means
-  more than 16 behind the top (the reorder bound), but *pending* if it means «the window can still accept it» (W = 64).
+- Draft: “Late frames must not be reported as lost.”
+- Sonnet 5.5 review (`ai_logs/pa2/clarification_response.md`, A1): for `0, 1, 3..40` seq 2 is *lost* if “late” means
+  more than 16 behind the top (the reorder bound), but *pending* if it means “the window can still accept it” (W = 64).
 - Clarified FR-2: PENDING while `seq > H − W`, LOST when `seq ≤ H − W` or in an older epoch. Show AC-03: 0..9, 11..74 → LOST;
   0..9, 11..73 → PENDING. One value of H changes the expected result.
 
@@ -26,8 +26,8 @@ Prepare before the defence (in `pa2/`): `pip install -r requirements.txt`; open 
 - TB1: raw UDP bytes → `rx_verify.verify()` → `Store.apply()` + `ReplayWindow` → `records`, `decision_log`.
 - C7a `gap_reader.read_snapshot()` (SQLite `mode=ro`) → C7b `gap_analyzer.analyze()` (`_missing_ranges`, `_split` at H − W)
   → C7c `api._gaps()` → operator (TB2).
-- Threat T1: a forged frame with seq 2^64 − 1 would create a false gap of 2^64. Control: C7a uses only stored (verified)
-  records and TOO_OLD entries with the verified label. Show `pytest tests/pa2 -k t1 -v`. This control goes to PA5.
+- Threat T1 (T1–T8 in `docs/threat_model.md`): a forged frame with seq 2^64 − 1 would create a false gap of 2^64. Control: C7a uses only stored (verified)
+  records and TOO_OLD entries with the verified label. Show `python -m pytest tests/pa2 -k t1 -v` (two tests: forged huge-seq frame; unverified TOO_OLD label ignored). This control goes to PA5.
 
 ## 5. Live run and comparison with a Week 3 criterion (2 min)
 ```bash
@@ -39,7 +39,7 @@ python -m owtel.run_demo --seed 42 --n 1500 --db runs/restart.db --restart BOILE
 - Expected output: BOILER-01 lost 135, pending 4, epochs [1, 2]; TURBINE-01 lost 137, pending 5.
 - Open `runs/seed42-n1500-restart-BOILER-01-750-gaps.json`: epoch 1 has only LOST gaps and `too_old_arrivals` 1 → AC-05/AC-07.
 - `python results/verify_ac.py` → 14/14 PASS; AC-13: reported missing = sender's send log, per source and epoch.
-- Defect D1 (found by AC-08) and its fix `_split()`; limitations: tail loss and lost epochs only signalled; no API auth;
+- Defects: D1 (found by AC-08, fix `_split()`) and D2 (found by the independent review: `suspicious` decided before the split); limitations: tail loss and lost epochs only signalled; no API auth;
   software channel, synthetic data.
 
 ## Likely questions (short answers)
