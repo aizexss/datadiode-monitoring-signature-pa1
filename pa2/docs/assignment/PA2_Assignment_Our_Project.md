@@ -98,16 +98,16 @@ How to read: the sections follow the stages of the assignment. Each stage starts
 | AC-01 No loss | FR-1, 3, 4 | 0..9 | no gaps; expected 10; ratio 0.0; tail unknown |
 | AC-02 Final gap | FR-1, 2, 3 | 0..4, 6..100 | `[5,5]` LOST; lost 1 of 101; ratio 0.009901 |
 | AC-03 Pending vs lost | FR-2 | (a) 0..9, 11..74; (b) 0..9, 11..73 | (a) `[10,10]` LOST; (b) `[10,10]` PENDING |
-| AC-04 First frames missing | FR-1 | 3..80 | `[0,2]` LOST |
+| AC-04 First frames missing | FR-1, 2 | 3..80 | `[0,2]` LOST |
 | AC-05 Epoch change | FR-1, 2, 3 | e1: 0,1,2,5..9; e2: 0..9 | e1 `[3,4]` LOST; ratio 2/20 = 0.1 |
 | AC-06 Missing epoch | FR-5 | e1 and e3 present | `missing_epochs` = [2] |
 | AC-07 Arrived too late | FR-6 | 0..2, 4..80 + TOO_OLD for seq 3 | `[3,3]` LOST; `too_old_arrivals` 1 |
 | AC-08 Huge jump | FR-2, 7, NFR-2 | 0 and 2^64 − 1 | one LOST and one PENDING range, suspicious; < 1 s |
 | AC-09 Bounded output | FR-8, NFR-3 | 2 000 one-value gaps, `max_gaps` 100 | 100 ranges listed, truncated; 2 000 gaps in total = 1 968 LOST + 32 PENDING |
-| AC-10 Reproducibility | NFR-1 | AC-05 rows in 5 orders + a duplicate | 5 identical reports |
+| AC-10 Reproducibility | NFR-1, FR-9 | AC-05 rows in 5 orders + a duplicate | 5 identical reports |
 | AC-11 Invalid input | FR-9 | seq −1, 2^64, epoch 2^32, empty source, seq "5"; W = 0 | error naming the row |
 | AC-12 API | FR-10 | `GET /gaps` with good and bad queries, POST | 200 / 400 / 404 / 405; damaged database → 500 |
-| AC-13 Ground truth | FR-1, 2 | demo run, also with a sender restart | reported LOST ∪ PENDING = sent − stored |
+| AC-13 Ground truth | FR-1, 2, NFR-2 | demo run, also with a sender restart | reported LOST ∪ PENDING = sent − stored |
 | AC-14 PA1 unchanged | NFR-4 | PA1 tests, demo export, DB file | 193 pass; same SHA-256; DB unchanged |
 
 ## Stage 4. Compare Two Architecture Options
@@ -174,7 +174,7 @@ How to read: the sections follow the stages of the assignment. Each stage starts
 | FR-1, FR-3, FR-4 | AC-01, AC-02, AC-04 | fixed input, exact output |
 | FR-2 (pending vs lost) | AC-03 (boundary `H − W`), AC-05 | fixed input, exact output |
 | FR-5, FR-6, FR-7, FR-8 | AC-06, AC-07, AC-08, AC-09 | boundary inputs |
-| FR-9, FR-10 | AC-11, AC-12 | invalid inputs, HTTP status codes |
+| FR-9, FR-10 | AC-11, AC-10 (duplicates), AC-12 | invalid inputs, duplicate rows, HTTP status codes |
 | NFR-1 | AC-10 | same data in 5 orders → identical JSON |
 | NFR-2, NFR-3 | AC-08, AC-09, AC-13 | measured time, output size |
 | NFR-4 | AC-14 | PA1 tests, export hash, database hash |
