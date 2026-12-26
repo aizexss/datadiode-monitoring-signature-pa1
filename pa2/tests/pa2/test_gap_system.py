@@ -180,3 +180,13 @@ def test_t2_large_response_is_bounded(runs):
     for rep in body["sources"].values():
         for e in rep["epochs"]:
             assert len(e["gaps"]) <= 3 and e["gaps_truncated"] is (e["gaps_total"] > 3)
+
+
+def test_t7_server_binds_loopback_by_default(runs):
+    """T7: the read-only API listens on 127.0.0.1 unless the operator chooses otherwise."""
+    with Store(str(runs["plain"].db_path), "api") as st:
+        server = make_server(st, port=0)
+        try:
+            assert server.server_address[0] == "127.0.0.1"
+        finally:
+            server.server_close()
