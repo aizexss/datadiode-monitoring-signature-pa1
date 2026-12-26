@@ -58,3 +58,6 @@ td:first-child{white-space:nowrap}
 figure{break-inside:avoid}
 .figland{page:land}
 .figland figure img{width:100%}
+.assess table{table-layout:fixed;width:100%}
+.assess td,.assess th{white-space:normal !important}
+.assess col:nth-child(1){width:18% !important} .assess col:nth-child(2){width:18% !important} .assess col:nth-child(3){width:42% !important} .assess col:nth-child(4){width:22% !important}
