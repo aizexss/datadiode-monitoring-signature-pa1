@@ -13,7 +13,7 @@ How to read: the sections follow the stages of the assignment. Each stage starts
 | 2. Specification and acceptance criteria: inputs/outputs, FR/NFR, AI clarification example, AC | Section 0; Stages 1–3 |
 | 3. Architecture decision: two options, criteria, justification, consequences, diagram | Stage 4; Stage 5 (Fig. 1) |
 | 4. Threat model: threats, affected components, consequences, security controls | Stage 5 |
-| How the module will be verified | Stage 6 |
+| How the module is verified | Stage 6 |
 
 ## 0. Objective and General Task
 
@@ -40,7 +40,7 @@ How to read: the sections follow the stages of the assignment. Each stage starts
 | Verifiable non-functional requirements | NFR-1…NFR-4 (table below) | spec §4 | ✓ |
 | **Deliverable:** observation + draft specification | draft before the AI review | `docs/spec_draft_v0.md` | ✓ |
 
-**Observation.** 3 000 records were sent, 2 720 were stored (2 720 forwarded, 265 duplicates, 316 quarantined). 280 records never reached the database: 155 were dropped by the channel and 125 were corrupted. The prototype shows only counters; it does not say *which* records are missing. A data diode has no feedback and no retransmission, so only the receiver can tell the operator what is missing.
+**Observation.** 3 000 records were sent and 2 720 were stored. The receiver decided on more frames than were sent, because the channel adds duplicates and forged frames: 2 720 forwarded, 265 duplicates, 316 quarantined. 280 records never reached the database: 155 were dropped by the channel and 125 were corrupted. The prototype shows only counters; it does not say *which* records are missing. A data diode has no feedback and no retransmission, so only the receiver can tell the operator what is missing.
 
 **Functional requirements (short form).**
 
@@ -50,19 +50,19 @@ How to read: the sections follow the stages of the assignment. Each stage starts
 | FR-2 | A missing seq is PENDING while `seq > H − W`; LOST when `seq ≤ H − W` or when it belongs to an older epoch |
 | FR-3 | Per epoch and per source: lost, pending, expected = H + 1, loss ratio = lost / expected (6 decimals) |
 | FR-4 | Numbers after H are unknown (tail loss): the report says so and does not count them |
-| FR-5 | Epochs with no records at all are listed, not counted |
+| FR-5 | Epochs between the lowest and the highest stored epoch that have no records at all are listed (`missing_epochs`), not counted: their size is unknown |
 | FR-6 | Frames rejected as TOO_OLD are counted as `too_old_arrivals`; the gap stays LOST |
 | FR-7 | A missing range longer than `jump_alert` (4 096) is marked suspicious |
 | FR-8 | At most `max_gaps` ranges are listed; counts stay exact; truncation is flagged |
 | FR-9 | Invalid input (seq outside 0…2^64−1, epoch outside 0…2^32−1, empty source, wrong type) is rejected with the row named |
-| FR-10 | `GET /gaps` with optional `source` and `max_gaps`; clear errors (400, 404, 405) |
+| FR-10 | `GET /gaps` with optional `source` and `max_gaps` (1…1 000); errors: 400 bad query, 404 unknown source, 405 other method, 500 invalid stored record, 503 no database file |
 
 **Non-functional requirements.**
 
 | ID | Requirement | How it is measured |
 |---|---|---|
 | NFR-1 | Same data → byte-identical report, whatever the row order | compare JSON of shuffled inputs |
-| NFR-2 | Report in < 1 s for the demo database and for a 2^64 gap | measured time |
+| NFR-2 | Report in < 1 s for the demo database (3 000 records) and for one gap of 2^64 − 2 values | measured time |
 | NFR-3 | Output size bounded by `max_gaps` | count listed ranges |
 | NFR-4 | PA1 behaviour unchanged | 193 PA1 tests, export SHA-256, database file hash before and after a report |
 
@@ -106,7 +106,7 @@ How to read: the sections follow the stages of the assignment. Each stage starts
 | AC-09 Bounded output | FR-8, NFR-3 | 2 000 one-value gaps, `max_gaps` 100 | 100 ranges listed, truncated; 2 000 gaps in total = 1 968 LOST + 32 PENDING |
 | AC-10 Reproducibility | NFR-1 | AC-05 rows in 5 orders + a duplicate | 5 identical reports |
 | AC-11 Invalid input | FR-9 | seq −1, 2^64, epoch 2^32, empty source, seq "5"; W = 0 | error naming the row |
-| AC-12 API | FR-10 | `GET /gaps` with good and bad queries, POST | 200 / 400 / 404 / 405 as specified |
+| AC-12 API | FR-10 | `GET /gaps` with good and bad queries, POST | 200 / 400 / 404 / 405; damaged database → 500 |
 | AC-13 Ground truth | FR-1, 2 | demo run, also with a sender restart | reported LOST ∪ PENDING = sent − stored |
 | AC-14 PA1 unchanged | NFR-4 | PA1 tests, demo export, DB file | 193 pass; same SHA-256; DB unchanged |
 
@@ -127,7 +127,7 @@ How to read: the sections follow the stages of the assignment. Each stage starts
 | Same data → same report (NFR-1) | the second state file can disagree with the database after a crash | the report is a pure function of the data |
 | Receiver restart | state must be saved, loaded, rebuilt | nothing to restore |
 | Checking the rules (FR-1…FR-9) | needs signed frames and a database | small lists of numbers |
-| Cost per report (NFR-2) | constant | proportional to the number of records |
+| Cost per report (NFR-2) | constant | grows with the number of records (about 3 ms for the demo) |
 | Instant alarm when a gap becomes LOST | possible | not available |
 
 **When A would be better:** if old records were deleted, if the database grew too large to read per report, or if a real-time alarm were required.
@@ -182,5 +182,7 @@ How to read: the sections follow the stages of the assignment. Each stage starts
 | Threat controls | T1–T8 | one check per control (Stage 5) |
 
 **Ground truth (AC-13).** The channel simulator is seeded, so the sender's log says exactly which records were sent. For every source and epoch, *sent − stored* (up to H) must equal *LOST ∪ PENDING* in the report, number by number. This is the strongest check because it does not depend on how the module itself computes gaps.
+
+## References
 
 **Course reading used:** Hilburn and Towhidnejad, *Software Engineering Practice* (Stages 1–3); Richards and Ford, *Fundamentals of Software Architecture* (Stage 4); Shostack, *Threat Modeling* (Stage 5).
