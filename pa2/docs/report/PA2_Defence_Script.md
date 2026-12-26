@@ -32,6 +32,8 @@ Prepare before the defence (in `pa2/`): `pip install -r requirements.txt`; open 
 ## 5. Live run and comparison with a Week 3 criterion (2 min)
 ```bash
 export PYTHONPATH=src            # Windows: set PYTHONPATH=src
+python -m owtel.gap_report --input examples/ac03_boundary_pending.json   # AC-03 (b): [10,10] PENDING
+python -m owtel.gap_report --input examples/ac03_boundary_lost.json      # AC-03 (a): [10,10] LOST
 python -m owtel.run_demo --seed 42 --n 1500 --db runs/restart.db --restart BOILER-01:750 --gaps
 ```
 - Expected output: BOILER-01 lost 135, pending 4, epochs [1, 2]; TURBINE-01 lost 137, pending 5.

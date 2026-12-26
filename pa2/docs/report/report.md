@@ -7,7 +7,7 @@
 <tr><td>Student</td><td>Aibar Ibragimov</td></tr>
 <tr><td>Group</td><td>SSE-2601M</td></tr>
 <tr><td>Git repository</td><td><a href="https://github.com/aizexss/datadiode-monitoring-signature-pa1/tree/main/pa2">https://github.com/aizexss/datadiode-monitoring-signature-pa1/tree/main/pa2</a></td></tr>
-<tr><td>AI tools</td><td>Claude Sonnet 5.5 (requirement review, Stage 2); Claude Opus 5.5 (specification text, code, documents; see §5.4)</td></tr>
+<tr><td>AI assistant (requirement review)</td><td>Claude Sonnet 5.5 (Anthropic); full list of AI use in §5.4 and the Development Log</td></tr>
 <tr><td>Date</td><td>26 December 2026</td></tr>
 </table>
 </div>
@@ -131,6 +131,7 @@ Residual risks: no API authentication; a plausible but false row inserted by som
 | C7b GapAnalyzer | `src/owtel/gap_analyzer.py`: `analyze()` → `_check_row()` (FR-9), `_missing_ranges()` (FR-1), `_split()` at `H − W` (FR-2), `_epoch_report()` (FR-3…FR-8) | AC-01…AC-11, T2, T5 |
 | C7c `/gaps` route | `src/owtel/api.py`: `_route()` → `_gaps()` (query validation, source filter, error mapping) | AC-12, T3 |
 | C3, C4 + C6, DB (PA1) | `rx_verify.py`, `store.py`, `replay_window.py`, unchanged | PA1 suite, AC-14 |
+| Command line | `gap_report.py`: `--db` (read-only) or `--input examples/…json` | `test_gap_cli.py` |
 | Demo scenario | `run_demo.py`: options `--restart SOURCE:I`, `--gaps` (default run identical to PA1) | AC-13, AC-14 |
 
 </div>
@@ -139,7 +140,7 @@ Residual risks: no API authentication; a plausible but false row inserted by som
 
 ### 5.2 Verification results
 
-All checks: `python results/verify_ac.py` (commit `3049fe9`, Python 3.13.18) → `results/ac_results.md` with input, expected, actual and status for every criterion; the same checks are pytest tests in `tests/pa2/`. Full suite: **233 passed** (193 PA1 + 40 PA2).
+All checks: `python results/verify_ac.py` (commit `b1e49b9`, Python 3.13.18) → `results/ac_results.md` with input, expected, actual and status for every criterion; the same checks are pytest tests in `tests/pa2/`. Full suite: **240 passed** (193 PA1 + 47 PA2).
 
 | AC | Actual result (short) | Status |
 |---|---|---|
@@ -158,17 +159,17 @@ All checks: `python results/verify_ac.py` (commit `3049fe9`, Python 3.13.18) →
 | AC-13 | plain run: BOILER-01 138 = 138, TURBINE-01 142 = 142; restart run: BOILER-01/1 68 = 68, BOILER-01/2 71 = 71, TURBINE-01 142 = 142; sets equal; undetectable tail 0 | PASS |
 | AC-14 | 193 PA1 tests passed; export `19b35d6b…665f6`; DB file unchanged | PASS |
 
-Additional measurements: report on the demo database in 8.5 ms (NFR-2); 7 threat-control tests pass (T1, T2, T4, T5, T7 directly; T3 and T6 through AC-12, AC-05/07 and the restart run).
+Additional measurements: report on the demo database in 8.5 ms (NFR-2). All 7 threat controls are verified: T1, T2, T4, T5 and T7 by dedicated tests (`tests/pa2/test_gap_system.py`), T3 by AC-12, T6 by AC-05, AC-07 and the restart run. The prepared inputs in `examples/` (one file per criterion) reproduce AC-02…AC-11 through the command line `python -m owtel.gap_report --input …` (`tests/pa2/test_gap_cli.py`).
 
 ### 5.3 Defects and corrections
 
 **D1 (found by AC-08).** The Week 3 analyzer (commit `764e5d6`) classified a missing range only by its last value. For records 0 and 2^64 − 1 it returned one range `[1, 2^64−2]` PENDING with lost 0, where FR-2 requires `[1, 2^64−65]` LOST and `[2^64−64, 2^64−2]` PENDING. Correction: `_split()` cuts every range at `H − W` (commit `aba48d3`); repeated check AC-08 PASS. The demo runs were not affected (no gap crossed the threshold), so AC-13 alone would not have revealed it, which justifies the boundary criterion. Reproduction steps: `results/defects.md`.
 
-**Requirement changes during development** (original wording kept in `specification.md` §8). FR-5 gained the bound «at most `max_gaps`», because epochs 0 and 2^32 − 1 would have produced a list of 4.29 billion entries. FR-8 now echoes `max_gaps` and `jump_alert`, so that a saved report can be reproduced.
+**Requirement changes during development** (original wording kept in `specification.md` §8). FR-5 gained the bound «at most `max_gaps`», because epochs 0 and 2^32 − 1 would have produced a list of 4.29 billion entries. FR-8 now echoes `max_gaps` and `jump_alert`, so that a saved report can be reproduced. FR-10 gained the 503 answer for a store without a database file (found in the final quality review).
 
 ### 5.4 Use of AI and Development Log
 
-The Development Log continues PA1 (`docs/devlog.md`, rows 15–23: task, criteria, model, context, times for implementation, verification and correction, defects, decision). Stage 2 used Claude Sonnet 5.5 as an independent reviewer with only the prompt as context. At the author's request the specification text, code, tests and documents of PA2 were prepared in one session with Claude Opus 5.5; the log records this, with session wall-clock times. All results above are actual run results from the repository.
+The Development Log continues PA1 (`docs/devlog.md`, rows 15–24, Appendix A: task, criteria, model, context, times for implementation, verification and correction, defects, decision). Stage 2 used Claude Sonnet 5.5 as an independent reviewer with only the prompt as context. At the author's request the specification text, code, tests and documents of PA2 were prepared in one session with Claude Opus 5.5; the log records this, with session wall-clock times. All results above are actual run results from the repository.
 
 ## 6. Conclusions
 
@@ -185,3 +186,16 @@ The Development Log continues PA1 (`docs/devlog.md`, rows 15–23: task, criteri
 3. Shostack, A. *Threat Modeling: Designing for Security.* Wiley, 2014.
 4. Kent, S. *IP Encapsulating Security Payload (ESP).* RFC 4303, IETF, 2005 (anti-replay window, §3.4.3).
 5. SQLite. *URI filenames, `mode=ro`.* https://www.sqlite.org/uri.html
+
+<div class="pb"></div>
+<div class="devlog-wrap">
+
+## Appendix A. Development Log, PA2 rows (from `docs/devlog.md`)
+
+<div class="devlog">
+
+DEVLOG_ROWS
+
+</div>
+</div>
+

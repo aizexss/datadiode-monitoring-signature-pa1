@@ -17,7 +17,7 @@ Decision: [ADR-001](adr/ADR-001-gap-accounting-architecture.md) (option B). Thre
 | C7a GapReader | read-only snapshot of ids; verified TOO_OLD only; undo `seq − 2^63` | `src/owtel/gap_reader.py` `read_snapshot()`, `_connect_ro()` | T1, T4, AC-13 |
 | C7b GapAnalyzer | validation, ranges, LOST/PENDING split at `H − W`, ratios, truncation | `src/owtel/gap_analyzer.py` `analyze()`, `_check_row()`, `_missing_ranges()`, `_split()`, `_epoch_report()` | AC-01…AC-11, T2, T5 |
 | TB2 → C7c `/gaps` route | query validation, source filter, error mapping | `src/owtel/api.py` `_route()` → `_gaps()` | AC-12, T3, T5 |
-| Operator | reads JSON report | `make_server()` (127.0.0.1) or `python -m owtel.run_demo --gaps` | T7 |
+| Operator | reads JSON report | `make_server()` (127.0.0.1), `python -m owtel.gap_report --db … / --input examples/…`, or `python -m owtel.run_demo --gaps` | T7, `tests/pa2/test_gap_cli.py` |
 
 ## One working scenario (used in the defence)
 

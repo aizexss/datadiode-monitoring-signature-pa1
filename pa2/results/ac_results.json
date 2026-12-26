@@ -1,6 +1,6 @@
 {
   "meta": {
-    "commit": "3049fe9",
+    "commit": "b1e49b9",
     "demo_plain": {
       "export_sha256": "19b35d6b5d26635ab959977b6822c9815da4466d53c71ba243552494647665f6",
       "frames_sent": 3000,
@@ -49,7 +49,7 @@
     "passed": 14,
     "platform": "Linux",
     "python": "3.13.18",
-    "seconds": 18.9,
+    "seconds": 20.7,
     "total": 14
   },
   "results": [

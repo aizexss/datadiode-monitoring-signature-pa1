@@ -91,7 +91,7 @@ Unless stated otherwise: one source `S`, epoch 1, `W = 64`, `max_gaps = 100`, `j
 | AC-10 Reproducibility | NFR-1, FR-9 | the rows of AC-05 in 5 random orders, plus one duplicated row | 5 byte-identical JSON reports, equal to the report for sorted rows |
 | AC-11 Invalid input | FR-9 | a row with (a) seq −1, (b) seq 2^64, (c) epoch 2^32, (d) source "", (e) seq "5"; (f) W = 0 | (a)–(e) `GapInputError` naming the row, no report; (f) `ValueError` |
 | AC-12 API | FR-10 | demo database; requests `GET /gaps`, `GET /gaps?source=BOILER-01`, `GET /gaps?source=NOPE`, `GET /gaps?max_gaps=0`, `?max_gaps=abc`, `?max_gaps=1001`, `POST /gaps` | 200 (both sources); 200 (only BOILER-01); 404; 400; 400; 400; 405 |
-| AC-13 Ground truth | FR-1, FR-2 | demo seed 42, n 1500, compared with the sender's send log | for each source and epoch: the set of reported missing seq (LOST ∪ PENDING) equals (sent ids − stored ids) with seq ≤ H; also for the restart scenario (BOILER-01 restarts after record 750) |
+| AC-13 Ground truth | FR-1, FR-2 | demo seed 42, n 1500, compared with the sender's send log | for each source and epoch: the set of reported missing seq (LOST ∪ PENDING) equals (sent ids − stored ids) with seq ≤ H; also for the restart scenario (BOILER-01 restarts before its record 750, i.e. after 750 records of epoch 1) |
 | AC-14 PA1 unchanged | NFR-4 | PA1 test suite; demo seed 42 n 1500; database file before and after a report | 193 PA1 tests pass; export SHA-256 `19b35d6b5d26635ab959977b6822c9815da4466d53c71ba243552494647665f6`; SHA-256 of the database file unchanged |
 
 ## 7. Out of scope and assumptions
@@ -108,3 +108,4 @@ Unless stated otherwise: one source `S`, epoch 1, `W = 64`, `max_gaps = 100`, `j
 |---|---|---|---|
 | FR-5 | «… that have no stored record are listed in `missing_epochs`; their size is unknown …» | «… are listed in `missing_epochs` (lowest first, at most `max_gaps`); …» | While implementing the T2 control it turned out that epochs 0 and 2^32 − 1 would make the list 4 294 967 294 entries long; the same bound as for gap ranges is applied (`test_missing_epochs_bounded`). |
 | FR-8 | `{"window": W, "sources": …}` | `{"window": W, "max_gaps", "jump_alert", "sources": …}` | The report echoes every parameter that affects it, so a saved report can be reproduced (NFR-1). |
+| FR-10 | (no statement for a store without a database file) | `GET /gaps` on a store opened as `:memory:` returns 503 «gap report needs a database file» | C7a reads the file through a separate read-only connection; an in-memory database has no file. Found during the quality review (2026-12-26). |

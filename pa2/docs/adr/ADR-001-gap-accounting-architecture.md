@@ -33,7 +33,7 @@ The report is computed on request from the database snapshot; nothing is stored.
 | Survives a receiver restart | Needs its own save/load, checksum and rebuild path (as C6 did in PA1) | Nothing to restore: the database is the single source of truth |
 | Verification of the rules (AC-01…AC-11) | Tests must drive `Store.apply()` with signed frames or a mock store | Rules are checked on small in-memory lists, no database, no keys |
 | Trust boundary | Tracker runs inside the receive path and sees every FORWARD, including future code paths | Reader only sees what is already stored (authenticated, accepted); it cannot write |
-| Cost per report | O(1) — state is ready | O(N log N) for N stored records (≈ 10 ms for 3 000 records); NFR-2 allows < 1 s |
+| Cost per report | O(1) — state is ready | O(N log N) for N stored records (8.5 ms for the 2 720 demo records); NFR-2 allows < 1 s |
 | Real-time alerts (push when a gap becomes LOST) | Natural: the tracker sees the transition | Not available; the operator polls `/gaps` |
 | Implementation effort | One component, but persistence and rebuild logic | Three small components and a row format between reader and analyzer |
 

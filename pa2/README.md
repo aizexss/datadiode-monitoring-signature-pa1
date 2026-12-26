@@ -24,6 +24,7 @@ still *pending* (the replay window can still accept the frame) or *lost*, and th
 | Defects and corrections | [`results/defects.md`](results/defects.md) |
 | Development Log (rows 15–23 for PA2) | [`docs/devlog.md`](docs/devlog.md) |
 | Defence script | [`docs/report/PA2_Defence_Script.pdf`](docs/report/PA2_Defence_Script.pdf) (source `.md`) |
+| Prepared input data (one file per criterion) | [`examples/`](examples/) |
 | Demo runs and gap reports | [`runs/`](runs/) |
 
 ## Code
@@ -33,8 +34,9 @@ still *pending* (the replay window can still accept the frame) or *lost*, and th
 | C7a GapReader (read-only snapshot) | `src/owtel/gap_reader.py` |
 | C7b GapAnalyzer (pure function) | `src/owtel/gap_analyzer.py` |
 | C7c `GET /gaps` route | `src/owtel/api.py` (`_gaps`) |
+| Command line `python -m owtel.gap_report` | `src/owtel/gap_report.py` |
 | Demo options `--restart`, `--gaps` | `src/owtel/run_demo.py` |
-| Acceptance and threat-control tests | `tests/pa2/test_gap_analyzer.py`, `tests/pa2/test_gap_system.py` |
+| Acceptance and threat-control tests | `tests/pa2/test_gap_analyzer.py`, `tests/pa2/test_gap_system.py`, `tests/pa2/test_gap_cli.py` |
 
 ## Reproduce
 
@@ -45,13 +47,15 @@ Tested with Python 3.13.18, cryptography 50.0.1, pytest 9.1.1 (Linux); the comma
 cd pa2
 python -m venv .venv && . .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-python -m pytest -q                                   # 233 passed (193 PA1 + 40 PA2)
+python -m pytest -q                                   # 240 passed (193 PA1 + 47 PA2)
 python -m pytest -q tests/pa2 -v                      # PA2 checks only
 python results/verify_ac.py                           # AC-01..AC-14 table -> results/ac_results.md (14/14 PASS)
 python results/observation.py                         # Stage 1 observation -> results/observation.txt
 export PYTHONPATH=src
 python -m owtel.run_demo --seed 42 --n 1500 --db runs/demo.db --gaps
 python -m owtel.run_demo --seed 42 --n 1500 --db runs/restart.db --restart BOILER-01:750 --gaps
+python -m owtel.gap_report --input examples/ac05_epoch_change.json     # module on prepared data
+python -m owtel.gap_report --db runs/demo.db --source BOILER-01 --max-gaps 5
 ```
 
 Gap report over HTTP (read-only API, 127.0.0.1):
