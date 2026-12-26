@@ -5,16 +5,6 @@
 <p class="date">Repository: <a href="https://github.com/aizexss/datadiode-monitoring-signature-pa1/tree/main/pa2">github.com/aizexss/datadiode-monitoring-signature-pa1/tree/main/pa2</a> · 26 December 2026</p>
 </header>
 
-How to read: the sections follow the stages of the assignment. Each stage starts with a table **Requirement of the assignment → Our project → Where (file in `pa2/`)**, followed by the content itself. ✓ = covered.
-
-| Report section (assignment §6) | Where it is in this document |
-|---|---|
-| 1. Project and module description: objective, module purpose, PA1 observation | Section 0; Stage 1 |
-| 2. Specification and acceptance criteria: inputs/outputs, FR/NFR, AI clarification example, AC | Section 0; Stages 1–3 |
-| 3. Architecture decision: two options, criteria, justification, consequences, diagram | Stage 4; Stage 5 (Fig. 1) |
-| 4. Threat model: threats, affected components, consequences, security controls | Stage 5 |
-| How the module is verified | Stage 6 |
-
 ## 0. Objective and General Task
 
 **Module.** The PA1 prototype receives signed telemetry from simulated plant components (`BOILER-01`, `TURBINE-01`) at the end of a one-way channel (data diode). It checks SHA-256 and the Ed25519 signature, removes replays with a window of W = 64, stores verified records in SQLite and serves them through a read-only API. **C7 Gap Accounting** reports, for each source and epoch, which sequence numbers never reached the receiver, whether each gap is still *pending* (the replay window can still accept the frame) or already *lost* (it never can), and the loss ratio.
