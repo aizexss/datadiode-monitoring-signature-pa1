@@ -1,0 +1,49 @@
+# PA2 defence script (7–10 min, one working scenario)
+
+Scenario: BOILER-01 restarts during the run; the receiver must tell which records never arrived.
+Prepare before the defence (in `pa2/`): `pip install -r requirements.txt`; open `docs/img/fig_architecture.svg`,
+`src/owtel/gap_analyzer.py`, `results/ac_results.md`.
+
+## 1. Prototype result that shaped the requirements (1 min)
+- PA1 demo, seed 42: 3 000 frames sent, 2 720 stored. `/stats` shows only counts.
+- `python results/observation.py` → 280 missing: 155 dropped, 125 corrupted; BOILER-01 is missing seq 0.
+- A diode has no back channel, so only the receiver can tell the operator what to recover and whether a gap is final.
+
+## 2. One requirement before and after AI clarification (1.5 min)
+- Draft: «Late frames must not be reported as lost.»
+- Sonnet 5.5 review (`ai_logs/pa2/clarification_response.md`, A1): for `0, 1, 3..40` seq 2 is *lost* if «late» means
+  more than 16 behind the top (the reorder bound), but *pending* if it means «the window can still accept it» (W = 64).
+- Clarified FR-2: PENDING while `seq > H − W`, LOST when `seq ≤ H − W` or in an older epoch. Show AC-03: 0..9, 11..74 → LOST;
+  0..9, 11..73 → PENDING. One value of H changes the expected result.
+
+## 3. Two architecture options (1.5 min)
+- A: tracker inside `Store.apply()` (real-time, but changes the verified receive path and needs its own state file).
+- B (chosen): read-only GapReader + pure GapAnalyzer + `/gaps` route. Deciding criteria: NFR-4 (PA1 path unchanged) and
+  NFR-1 (report = function of the DB snapshot). Limitation: rescan per report, no push alerts.
+- A becomes better with retention (deleted records would look missing), very large DBs, or alarm requirements.
+
+## 4. Trace input → output on the diagram and in code; one threat (2 min)
+- TB1: raw UDP bytes → `rx_verify.verify()` → `Store.apply()` + `ReplayWindow` → `records`, `decision_log`.
+- C7a `gap_reader.read_snapshot()` (SQLite `mode=ro`) → C7b `gap_analyzer.analyze()` (`_missing_ranges`, `_split` at H − W)
+  → C7c `api._gaps()` → operator (TB2).
+- Threat T1: a forged frame with seq 2^64 − 1 would create a false gap of 2^64. Control: C7a uses only stored (verified)
+  records and TOO_OLD entries with the verified label. Show `pytest tests/pa2 -k t1 -v`. This control goes to PA5.
+
+## 5. Live run and comparison with a Week 3 criterion (2 min)
+```bash
+export PYTHONPATH=src            # Windows: set PYTHONPATH=src
+python -m owtel.run_demo --seed 42 --n 1500 --db runs/restart.db --restart BOILER-01:750 --gaps
+```
+- Expected output: BOILER-01 lost 135, pending 4, epochs [1, 2]; TURBINE-01 lost 137, pending 5.
+- Open `runs/seed42-n1500-restart-BOILER-01-750-gaps.json`: epoch 1 has only LOST gaps and `too_old_arrivals` 1 → AC-05/AC-07.
+- `python results/verify_ac.py` → 14/14 PASS; AC-13: reported missing = sender's send log, per source and epoch.
+- Defect D1 (found by AC-08) and its fix `_split()`; limitations: tail loss and lost epochs only signalled; no API auth;
+  software channel, synthetic data.
+
+## Likely questions (short answers)
+1. *Requirement vs acceptance criterion?* FR-2 says how a gap is classified; AC-03 fixes concrete input (0..9, 11..74) and the
+   observable result (`[10,10]` LOST).
+2. *Where is a trust boundary, what crosses it?* TB1: raw frame bytes from the channel; TB2: HTTP query strings.
+3. *How do you know the control works?* Test T1 sends a forged huge-seq frame; it is quarantined and no gap appears.
+4. *When would option A win?* Retention, scale beyond NFR-2, need for real-time alarms.
+5. *What did verification reveal?* D1 (range crossing H − W); requirement changes FR-5, FR-8 (kept in spec §8).

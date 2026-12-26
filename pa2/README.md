@@ -23,7 +23,7 @@ still *pending* (the replay window can still accept the frame) or *lost*, and th
 | Verification results (input, expected, actual, status) | [`results/ac_results.md`](results/ac_results.md), [`results/ac_results.json`](results/ac_results.json) |
 | Defects and corrections | [`results/defects.md`](results/defects.md) |
 | Development Log (rows 15–23 for PA2) | [`docs/devlog.md`](docs/devlog.md) |
-| Defence script | [`docs/report/PA2_Defence_Script.md`](docs/report/PA2_Defence_Script.md) |
+| Defence script | [`docs/report/PA2_Defence_Script.pdf`](docs/report/PA2_Defence_Script.pdf) (source `.md`) |
 | Demo runs and gap reports | [`runs/`](runs/) |
 
 ## Code
