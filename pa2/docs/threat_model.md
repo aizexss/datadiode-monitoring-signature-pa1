@@ -1,4 +1,4 @@
-# Threat model of C7 Data Quality Analysis (gap accounting + quality, v1.1)
+# Threat model of C7 Data Quality Analysis (gap accounting + quality, v1.2)
 
 Based on the architecture diagram [`img/fig_architecture.svg`](img/fig_architecture.svg) and
 [`architecture.md`](architecture.md). Method: trace each data flow that crosses a trust boundary
@@ -26,6 +26,7 @@ or enters a C7 component, and ask how a wrong, forged or oversized input changes
 | T9 | Wrong or tampered limits table or thresholds (misconfiguration) [Tampering] | C7d QualityAnalyzer | Real faults hidden (limits too wide) or false alarms (too narrow); a misleading verdict | Limits and thresholds are parameters with documented defaults, validated (`min ≤ max`, `step > 0`, thresholds in [0, 1]) and echoed in every report | `test_t9_limits_and_thresholds_are_echoed` |
 | T10 | A faulty or captured sender writes fresh-looking timestamps into its data to hide that it stopped or lags [Spoofing] | C7d freshness | A silent source looks alive | Freshness uses only the receiver's `received_at`; times inside the payload or the frame are ignored (FR-12) | `test_t10_freshness_ignores_sender_timestamps` |
 | T11 | Many implausible values (sensor failure or flood of bad but authentic data) [Denial of service] | C7d, C7c `/quality` | Oversized response | At most `max_findings` (≤ 1 000) findings per source, exact `findings_total`, `findings_truncated` | `test_t11_findings_are_bounded`, AC-21 |
+| T12 | A sender or gateway marks wrong values `GOOD` (fault or compromise), or marks good values `BAD` to hide them [Spoofing, Tampering] | C7d plausibility | A wrong value trusted because of its flag; or real data hidden as “bad sensor” | The flag never switches checks off: `GOOD`/`UNCERTAIN` values are still range-, step- and stuck-checked; `BAD` values are reported as `SENSOR_BAD` and counted in the verdict, so hiding data becomes visible; an unknown flag is `UNPARSEABLE` (FR-16) | `test_t12_good_flag_does_not_hide_a_wrong_value`; AC-23 (b), (c) |
 
 **Residual risks (accepted).**
 - No authentication on the API: protection relies on the loopback default and host access control.

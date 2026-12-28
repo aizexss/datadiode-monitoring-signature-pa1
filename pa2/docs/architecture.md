@@ -16,7 +16,7 @@ Decision: [ADR-001](adr/ADR-001-gap-accounting-architecture.md) (option B). Thre
 | SQLite database | single source of truth | tables `records`, `decision_log` (`store.py` `_SCHEMA`) | AC-14 |
 | C7a GapReader | read-only snapshot of ids; verified TOO_OLD only; undo `seq − 2^63` | `src/owtel/gap_reader.py` `read_snapshot()`, `_connect_ro()` | T1, T4, AC-13 |
 | C7b GapAnalyzer | validation, ranges, LOST/PENDING split at `H − W`, ratios, truncation | `src/owtel/gap_analyzer.py` `analyze()`, `_check_row()`, `_missing_ranges()`, `_split()`, `_epoch_report()` | AC-01…AC-11, T2, T5 |
-| C7d QualityAnalyzer (v1.1) | freshness by receiver time, plausibility (range, step, stuck, unparseable), verdict with reasons | `src/owtel/quality_analyzer.py` `analyze_quality()`, `_plausibility()`, `_parse()`; reader `gap_reader.read_quality_snapshot()` | AC-15…AC-20, AC-22, T9…T11 |
+| C7d QualityAnalyzer (v1.1, v1.2) | freshness by receiver time, plausibility (range, step, stuck, unparseable), sensor flag `quality` → `SENSOR_BAD` (v1.2), verdict with reasons | `src/owtel/quality_analyzer.py` `analyze_quality()`, `_plausibility()`, `_parse()`; reader `gap_reader.read_quality_snapshot()` | AC-15…AC-20, AC-22, AC-23, T9…T12 |
 | TB2 → C7c `/gaps`, `/quality` routes | query validation, source filter, error mapping, W from `gap_window` | `src/owtel/api.py` `_route()` → `_gaps()` (`quality=True` for `/quality`), `make_server(..., gap_window=W)` | AC-12, AC-21, T3, T5, T8, T11 |
 | Operator | reads JSON report | `make_server()` (127.0.0.1), `python -m owtel.gap_report` / `python -m owtel.quality_report` (`--db …` or `--input examples/…`), or `python -m owtel.run_demo --gaps --quality` | T7, `tests/pa2/test_gap_cli.py` |
 

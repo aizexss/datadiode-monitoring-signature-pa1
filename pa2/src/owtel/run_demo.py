@@ -6,7 +6,9 @@ Writes <runs-dir>/<run_id>.json (run_id = seed<seed>-n<n>[-restart-<source>-<i>]
 PA2 options: --restart SOURCE:I (sender restart), --gaps (C7 gap report <run_id>-gaps.json).
 PA2 v1.1 (data quality, ground truth for AC-19): --spike SOURCE:I (value of record I far out of
 range), --stuck SOURCE:I (the parameter of record I keeps the same value for STUCK_LENGTH of its
-samples), --stop SOURCE:I (SOURCE sends nothing from record I on), --quality (C7 quality report
+samples), --stop SOURCE:I (SOURCE sends nothing from record I on), --bad SOURCE:I (records I ...
+I + BAD_LENGTH - 1 of SOURCE carry the sensor flag "quality": "BAD"), --sensor-quality (every
+record carries "quality": "GOOD", record format v2; implied by --bad), --quality (C7 quality report
 <run_id>-quality.json). Injected faults are listed in the run log ("faults"). Without these options
 the run is identical to PA1. An existing database file at --db is deleted first, so every run
 starts from an empty database (needed for AC-09).
@@ -43,7 +45,8 @@ QUARANTINE_LIMIT = 1000
 WINDOW_SIZE = 64          # Week 2: C6 ReplayWindow in front of the database
 SPIKE_SIGMAS = 40         # PA2 v1.1: --spike puts the value 40 sigma above the mean
 STUCK_LENGTH = 10         # PA2 v1.1: --stuck repeats one value for 10 samples of the parameter
-FAULT_KINDS = ("spike", "stuck", "stop")
+BAD_LENGTH = 5            # PA2 v1.2: --bad marks 5 consecutive records of the source BAD
+FAULT_KINDS = ("spike", "stuck", "stop", "bad")
 
 # (parameter, unit, mean, sigma) per simulated plant component
 SIGNALS = {
@@ -91,9 +94,11 @@ def git_commit() -> str:
 def run_demo(seed: int, n: int, db_path, runs_dir="runs",
              profile: dict | None = None,
              restart_at: dict[str, int] | None = None,
-             faults: dict[str, dict[str, int]] | None = None) -> DemoResult:
+             faults: dict[str, dict[str, int]] | None = None,
+             sensor_quality: bool = False) -> DemoResult:
     """restart_at (PA2): {source: i} restarts that sender (epoch + 1, seq 0) before record i.
-    faults (PA2 v1.1): {"spike"|"stuck"|"stop": {source: i}}, see the module docstring.
+    faults (PA2 v1.1): {"spike"|"stuck"|"stop"|"bad": {source: i}}, see the module docstring.
+    sensor_quality (PA2 v1.2): every record carries "quality" (format v2); implied by a "bad" fault.
     Without them the run is identical to PA1."""
     if n < 1:
         raise ValueError("n must be >= 1")
@@ -105,6 +110,9 @@ def run_demo(seed: int, n: int, db_path, runs_dir="runs",
     run_id = f"seed{seed}-n{n}" + "".join(f"-restart-{s}-{i}" for s, i in sorted(restart_at.items()))
     run_id += "".join(f"-{k}-{s}-{i}" for k in FAULT_KINDS
                       for s, i in sorted(faults.get(k, {}).items()))
+    sensor_quality = sensor_quality or "bad" in faults
+    if sensor_quality and "bad" not in faults:
+        run_id += "-sq"
     db_path, runs_dir = Path(db_path), Path(runs_dir)
     db_path.parent.mkdir(parents=True, exist_ok=True)
     runs_dir.mkdir(parents=True, exist_ok=True)
@@ -137,12 +145,20 @@ def run_demo(seed: int, n: int, db_path, runs_dir="runs",
             if i == start:
                 stuck_value[source] = (k, json.loads(payload)["value"])
             value, kind = stuck_value[source][1], "stuck"
-        if value is None:
+        bad_start = faults.get("bad", {}).get(source)
+        bad = bad_start is not None and bad_start <= i < bad_start + BAD_LENGTH
+        if value is None and not sensor_quality:
             return payload
         record = json.loads(payload)
-        record["value"] = value
-        injected.append({"kind": kind, "source": source, "i": i, "parameter": parameter,
-                         "value": value})
+        if value is not None:
+            record["value"] = value
+            injected.append({"kind": kind, "source": source, "i": i, "parameter": parameter,
+                             "value": value})
+        if sensor_quality:
+            record["quality"] = "BAD" if bad else "GOOD"
+            if bad:
+                injected.append({"kind": "bad", "source": source, "i": i,
+                                 "parameter": parameter, "value": record["value"]})
         return json.dumps(record, separators=(",", ":")).encode("utf-8")
 
     received = 0
@@ -189,6 +205,7 @@ def run_demo(seed: int, n: int, db_path, runs_dir="runs",
             "window_state_bytes": store.window.state_size_bytes(),
             **({"restart_at": restart_at} if restart_at else {}),
             **({"faults": {"requested": faults, "injected": injected}} if faults else {}),
+            **({"record_format": "v2 (with quality)"} if sensor_quality else {}),
             "export_sha256": store.export_sha256(),
         }
 
@@ -212,9 +229,12 @@ def main(argv: list[str] | None = None) -> int:
                    help="PA2: also write the C7 gap report <run_id>-gaps.json")
     for kind, text in (("spike", "value of record I far out of range"),
                        ("stuck", f"parameter of record I frozen for {STUCK_LENGTH} samples"),
-                       ("stop", "SOURCE sends nothing from record I on")):
+                       ("stop", "SOURCE sends nothing from record I on"),
+                       ("bad", f"records I..I+{BAD_LENGTH - 1} of SOURCE flagged quality BAD")):
         p.add_argument(f"--{kind}", action="append", default=[], metavar="SOURCE:I",
                        help=f"PA2 v1.1 fault: {text}")
+    p.add_argument("--sensor-quality", action="store_true",
+                   help='PA2 v1.2: every record carries "quality": "GOOD" (format v2)')
     p.add_argument("--quality", action="store_true",
                    help="PA2 v1.1: also write the C7 quality report <run_id>-quality.json")
     args = p.parse_args(argv)
@@ -235,7 +255,7 @@ def main(argv: list[str] | None = None) -> int:
             faults.setdefault(kind, {})[src] = int(idx)
 
     result = run_demo(args.seed, args.n, args.db, args.runs_dir, restart_at=restart_at,
-                      faults=faults)
+                      faults=faults, sensor_quality=args.sensor_quality)
     log = result.log
     print(f"run {log['run_id']}  (commit {log['git_commit'][:12]}, "
           f"Python {log['python_version']})")

@@ -38,7 +38,7 @@ python -m owtel.run_demo --seed 42 --n 1500 --db runs/restart.db --restart BOILE
 ```
 - Expected output: BOILER-01 lost 135, pending 4, epochs [1, 2]; TURBINE-01 lost 137, pending 5.
 - Open `runs/seed42-n1500-restart-BOILER-01-750-gaps.json`: epoch 1 has only LOST gaps and `too_old_arrivals` 1 → AC-05/AC-07.
-- `python results/verify_ac.py` → 22/22 PASS; AC-13: reported missing = sender's send log, per source and epoch.
+- `python results/verify_ac.py` → 23/23 PASS; AC-13: reported missing = sender's send log, per source and epoch.
 - Data quality (v1.1, if asked or time allows):
   `python -m owtel.run_demo --seed 42 --n 1500 --db runs/faulty.db --spike BOILER-01:500 --stuck TURBINE-01:900 --stop BOILER-01:1300 --quality`
   → BOILER-01 POOR (STALE, one OUT_OF_RANGE at seq 500), TURBINE-01 DEGRADED (one STUCK run); AC-20: findings = injected faults that reached the database.
@@ -54,3 +54,7 @@ python -m owtel.run_demo --seed 42 --n 1500 --db runs/restart.db --restart BOILE
 5. *What did verification reveal?* D1 (range crossing H − W); requirement changes FR-5, FR-8 (kept in spec §8).
 6. *Why loss accounting and not data analysis?* It is the first part of data analysis: completeness. Since v1.1 the same
    read-only design adds freshness, plausibility and a verdict per source (FR-11…FR-15, AC-15…AC-22).
+7. *Which data format, and is it fit for production?* One JSON record per frame (about 220 bytes): a lost frame loses one
+   reading, not a file. Since v1.2 each record may carry `quality` (GOOD / UNCERTAIN / BAD), like the status that OPC UA and
+   IEC 104 send with every value; BAD values give `SENSOR_BAD` and lower the verdict (FR-16, AC-23). Files (CSV archives) are
+   a separate transfer: if one frame of a file is lost, the whole file fails its hash.

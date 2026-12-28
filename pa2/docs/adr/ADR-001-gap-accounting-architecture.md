@@ -76,3 +76,7 @@ After the preliminary review the scope grew from gap accounting to data quality 
   option A (consequence (c) above).
 - Mapping to code: `src/owtel/quality_analyzer.py` (C7d), `gap_reader.read_quality_snapshot()`,
   `api.py` route `/quality`, CLI `python -m owtel.quality_report`.
+
+**v1.2 (28.12.2026):** the optional sensor flag `quality` in the payload (FR-16) needs no change of
+the decision: it is one more field read by the same pure function; no table or receive-path code
+changes.

@@ -11,7 +11,7 @@ Four parts per source:
   completeness  - from analyze() (FR-1..FR-9), unchanged;
   freshness     - silence = now - last received_at; stale if silence > stale_after (FR-12);
   plausibility  - per parameter, in (epoch, seq) order: OUT_OF_RANGE, STEP, STUCK,
-                  UNPARSEABLE (FR-13);
+                  UNPARSEABLE (FR-13); sensor quality flag BAD -> SENSOR_BAD (FR-16);
   verdict       - GOOD / DEGRADED / POOR with the reasons (FR-14).
 Time is the receiver's received_at, never the sender's timestamp (threat T10).
 """
@@ -36,15 +36,20 @@ DEFAULT_LIMITS: dict[str, tuple[float, float, float]] = {
 
 GOOD, DEGRADED, POOR = "GOOD", "DEGRADED", "POOR"
 OUT_OF_RANGE, STEP, STUCK, UNPARSEABLE = "OUT_OF_RANGE", "STEP", "STUCK", "UNPARSEABLE"
-_KIND_ORDER = {UNPARSEABLE: 0, OUT_OF_RANGE: 1, STEP: 2, STUCK: 3}
+SENSOR_BAD = "SENSOR_BAD"
+_KIND_ORDER = {UNPARSEABLE: 0, SENSOR_BAD: 1, OUT_OF_RANGE: 2, STEP: 3, STUCK: 4}
+# FR-16: optional "quality" of the reading, as the sensor or gateway reports it (the same three
+# classes as OPC UA status codes and the IEC 104 quality descriptor are mapped to).
+SENSOR_QUALITIES = ("GOOD", "UNCERTAIN", "BAD")
 
 
 def _reject_constant(name: str):
     raise ValueError(f"non-finite number {name}")
 
 
-def _parse(payload) -> tuple[str, float] | None:
-    """(parameter, value) or None when the payload is not a usable telemetry record."""
+def _parse(payload) -> tuple[str, float, str | None] | None:
+    """(parameter, value, quality) or None when the payload is not a usable telemetry record.
+    quality is None when the record has no "quality" field (records of format v1)."""
     try:
         text = payload.decode("utf-8") if isinstance(payload, (bytes, bytearray)) else payload
         obj = json.loads(text, parse_constant=_reject_constant)
@@ -60,7 +65,10 @@ def _parse(payload) -> tuple[str, float] | None:
     value = float(value) if isinstance(value, int) and abs(value) < 2 ** 53 else value
     if isinstance(value, float) and not math.isfinite(value):
         return None
-    return parameter, value
+    quality = obj.get("quality")
+    if quality is not None and quality not in SENSOR_QUALITIES:
+        return None
+    return parameter, value, quality
 
 
 def _check_params(now, stale_after, stuck_count, max_findings, limits,
@@ -92,17 +100,23 @@ def _finding(kind, epoch, first, last, count, parameter, value) -> dict:
             "parameter": parameter, "value": value}
 
 
-def _plausibility(rows: list[tuple], limits, stuck_count: int) -> tuple[list[dict], int, int]:
-    """rows: (epoch, seq, payload) of one source, sorted. Returns (findings, checked, unchecked)."""
+def _plausibility(rows: list[tuple], limits, stuck_count: int) -> tuple[list[dict], int, int, dict]:
+    """rows: (epoch, seq, payload) of one source, sorted.
+    Returns (findings, checked, unchecked, sensor quality counts)."""
     findings: list[dict] = []
     series: dict[tuple, list[tuple]] = defaultdict(list)   # (epoch, parameter) -> [(seq, v)]
     checked = unchecked = 0
+    sensor = {"GOOD": 0, "UNCERTAIN": 0, "BAD": 0, "not_given": 0}
     for epoch, seq, payload in rows:
         parsed = _parse(payload)
         if parsed is None:
             findings.append(_finding(UNPARSEABLE, epoch, seq, seq, 1, None, None))
             continue
-        parameter, value = parsed
+        parameter, value, quality = parsed
+        sensor[quality or "not_given"] += 1
+        if quality == "BAD":                   # FR-16: the sensor itself says the value is bad;
+            findings.append(_finding(SENSOR_BAD, epoch, seq, seq, 1, parameter, value))
+            continue                           # it is not used for range, step or stuck checks
         if parameter not in limits:
             unchecked += 1
             continue
@@ -129,7 +143,7 @@ def _plausibility(rows: list[tuple], limits, stuck_count: int) -> tuple[list[dic
             run_start = i
     findings.sort(key=lambda f: (f["epoch"], f["seq"], _KIND_ORDER[f["kind"]],
                                  f["parameter"] or ""))
-    return findings, checked, unchecked
+    return findings, checked, unchecked, sensor
 
 
 def analyze_quality(samples, too_old=(), *, window: int = 64, max_gaps: int = 100,
@@ -167,9 +181,10 @@ def analyze_quality(samples, too_old=(), *, window: int = 64, max_gaps: int = 10
     sources = {}
     for source, gap in gaps["sources"].items():
         rows = sorted(per_source[source], key=lambda r: (r[0], r[1]))
-        findings, checked, unchecked = _plausibility(rows, limits, stuck_count)
-        flagged = sum(f["count"] for f in findings)
+        findings, checked, unchecked, sensor = _plausibility(rows, limits, stuck_count)
+        flagged = sum(f["count"] for f in findings if f["kind"] != SENSOR_BAD)
         violation_ratio = round(flagged / len(rows), 6)
+        sensor_bad_ratio = round(sensor["BAD"] / len(rows), 6)
         silence = max(0, now - last_seen[source])
         stale = silence > stale_after
         suspicious = sum(1 for ep in gap["epochs"] for g in ep["gaps"] if g["suspicious"])
@@ -185,12 +200,17 @@ def analyze_quality(samples, too_old=(), *, window: int = 64, max_gaps: int = 10
                             "limit": poor_violation})
         elif flagged:
             reasons.append({"code": "IMPLAUSIBLE", "value": violation_ratio, "limit": 0})
+        if sensor_bad_ratio > poor_violation:     # FR-16: the sensor itself reports BAD values
+            reasons.append({"code": "SENSOR_BAD_HIGH", "value": sensor_bad_ratio,
+                            "limit": poor_violation})
+        elif sensor_bad_ratio > 0:
+            reasons.append({"code": "SENSOR_BAD", "value": sensor_bad_ratio, "limit": 0})
         if gap["missing_epochs_total"]:
             reasons.append({"code": "MISSING_EPOCHS", "value": gap["missing_epochs_total"],
                             "limit": 0})
         if suspicious:
             reasons.append({"code": "SUSPICIOUS_GAP", "value": suspicious, "limit": 0})
-        poor_codes = {"STALE", "LOSS_HIGH", "IMPLAUSIBLE_HIGH"}
+        poor_codes = {"STALE", "LOSS_HIGH", "IMPLAUSIBLE_HIGH", "SENSOR_BAD_HIGH"}
         if any(r["code"] in poor_codes for r in reasons):
             verdict = POOR
         elif reasons:
@@ -204,6 +224,7 @@ def analyze_quality(samples, too_old=(), *, window: int = 64, max_gaps: int = 10
             "freshness": {"last_received_at": last_seen[source], "silence": silence,
                           "stale": stale},
             "plausibility": {"records": len(rows), "checked": checked, "unchecked": unchecked,
+                             "sensor_quality": sensor,
                              "flagged_values": flagged, "violation_ratio": violation_ratio,
                              "findings": findings[:max_findings],
                              "findings_total": len(findings),

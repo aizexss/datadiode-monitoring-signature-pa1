@@ -12,6 +12,10 @@ still *pending* (the replay window can still accept the frame) or *lost*, and th
 freshness (a source that went silent, by receiver time), plausibility of values (out of range, sudden step, frozen
 sensor, unusable payload) and a verdict per source (GOOD / DEGRADED / POOR with reasons): FR-11…FR-15, AC-15…AC-22.
 
+**Version 1.2 (28.12):** the record format gets the sensor's own status `quality` (GOOD / UNCERTAIN / BAD, as OPC UA
+and IEC 104 send with each value); BAD values are reported as `SENSOR_BAD` and count in the verdict: FR-16, AC-23, T12.
+Records without the field (PA1 format) are still accepted.
+
 ## Materials
 
 | Deliverable | Location |
@@ -21,7 +25,7 @@ sensor, unusable payload) and a verdict per source (GOOD / DEGRADED / POOR with 
 | Prototype observation | [`results/observation.txt`](results/observation.txt) (`results/observation.py`) |
 | Draft specification (before AI review) | [`docs/spec_draft_v0.md`](docs/spec_draft_v0.md) |
 | AI-assisted clarification: prompt, verbatim answer, decisions | [`ai_logs/pa2/`](ai_logs/pa2/) |
-| Specification, acceptance criteria AC-01…AC-22 | [`docs/specification.md`](docs/specification.md) |
+| Specification, acceptance criteria AC-01…AC-23 | [`docs/specification.md`](docs/specification.md) |
 | ADR | [`docs/adr/ADR-001-gap-accounting-architecture.md`](docs/adr/ADR-001-gap-accounting-architecture.md) |
 | Architecture diagram + diagram-to-code mapping | [`docs/img/fig_architecture.svg`](docs/img/fig_architecture.svg), [`docs/architecture.md`](docs/architecture.md) |
 | Threat model (T1–T8; T1 is used in PA5) | [`docs/threat_model.md`](docs/threat_model.md) |
@@ -54,9 +58,9 @@ instead of the `export` line.
 cd pa2
 python -m venv .venv && . .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements-lock.txt               # or requirements.txt (minimum versions)
-python -m pytest -q                                   # 304 passed (193 PA1 + 111 PA2)
+python -m pytest -q                                   # 311 passed (193 PA1 + 118 PA2)
 python -m pytest -q tests/pa2 -v                      # PA2 checks only
-python results/verify_ac.py                           # AC-01..AC-22 table -> results/ac_results.md (22/22 PASS)
+python results/verify_ac.py                           # AC-01..AC-23 table -> results/ac_results.md (23/23 PASS)
 python results/observation.py                         # Stage 1 observation -> results/observation.txt
 export PYTHONPATH=src
 python -m owtel.run_demo --seed 42 --n 1500 --db runs/demo.db --gaps
@@ -65,6 +69,8 @@ python -m owtel.gap_report --input examples/ac05_epoch_change.json     # module 
 python -m owtel.gap_report --db runs/demo.db --source BOILER-01 --max-gaps 5
 python -m owtel.quality_report --input examples/ac16a_step_reference.json   # quality on prepared data
 python -m owtel.run_demo --seed 42 --n 1500 --db runs/faulty.db --spike BOILER-01:500 --stuck TURBINE-01:900 --stop BOILER-01:1300 --quality
+python -m owtel.quality_report --input examples/ac23_sensor_quality.json    # sensor quality flag (v1.2)
+python -m owtel.run_demo --seed 42 --n 1500 --db runs/bad.db --bad TURBINE-01:200 --quality
 ```
 
 Gap report over HTTP (read-only API, 127.0.0.1; `gap_window` must equal the receiver's replay window, 64 in `run_demo`):

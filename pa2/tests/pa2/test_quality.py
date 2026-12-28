@@ -1,4 +1,4 @@
-"""PA2 v1.1 data quality (C7d): AC-15..AC-22 and threats T9..T11."""
+"""PA2 data quality (C7d): AC-15..AC-23 and threats T9..T12."""
 import json
 import random
 import sqlite3
@@ -11,8 +11,8 @@ from owtel import run_demo as demo
 from owtel.api import route
 from owtel.gap_analyzer import GapInputError
 from owtel.gap_reader import read_quality_snapshot
-from owtel.quality_analyzer import (DEFAULT_LIMITS, DEGRADED, GOOD, OUT_OF_RANGE, POOR, STEP,
-                                    STUCK, UNPARSEABLE, analyze_quality)
+from owtel.quality_analyzer import (DEFAULT_LIMITS, DEGRADED, GOOD, OUT_OF_RANGE, POOR,
+                                    SENSOR_BAD, STEP, STUCK, UNPARSEABLE, analyze_quality)
 from owtel.quality_report import main as quality_main
 from owtel.store import Store
 
@@ -283,3 +283,65 @@ def test_invalid_rows_fail_closed(row):
 def test_invalid_parameters(kw):
     with pytest.raises(ValueError):
         analyze_quality(steam([540]), **kw)
+
+
+# ---------------------------------------------------------------- AC-23 sensor quality flag (v1.2)
+
+def qpayload(value, quality=None, source="S"):
+    rec = {"component": source, "parameter": "steam_temperature", "value": value}
+    if quality is not None:
+        rec["quality"] = quality
+    return json.dumps(rec).encode()
+
+
+def test_ac23_sensor_quality_flag(capsys):
+    rep = from_example(capsys, "ac23_sensor_quality.json")
+    pl = rep["sources"]["BOILER-01"]["plausibility"]
+    assert findings(rep, "BOILER-01") == [(SENSOR_BAD, 2, 2, 1), (UNPARSEABLE, 4, 4, 1)]
+    assert pl["sensor_quality"] == {"GOOD": 1, "UNCERTAIN": 1, "BAD": 1, "not_given": 1}
+    assert pl["checked"] == 3                      # GOOD, UNCERTAIN and the record without a flag
+
+
+def test_ac23_bad_values_are_not_step_reference_or_stuck():
+    rows = [("S", 1, i, i, qpayload(v, q)) for i, (v, q) in
+            enumerate([(540, "GOOD"), (700, "BAD"), (541, "GOOD")] +
+                      [(545.5, "BAD")] * 7 + [(542, "GOOD")])]
+    assert findings(analyze_quality(rows)) == [(SENSOR_BAD, i, i, 1) for i in [1] + list(range(3, 10))]
+
+
+def test_ac23_verdict():
+    def run(n_bad):
+        rows = [("S", 1, i, i, qpayload(540 + i / 10, "BAD" if i < n_bad else "GOOD"))
+                for i in range(100)]
+        return verdict(analyze_quality(rows))
+    assert run(1) == (DEGRADED, ["SENSOR_BAD"])          # 1 % is not above 1 %
+    assert run(5) == (POOR, ["SENSOR_BAD_HIGH"])
+    assert run(0) == (GOOD, [])
+
+
+def test_ac23_demo_bad_flags_found_exactly(tmp_path):
+    run = demo.run_demo(42, 1500, tmp_path / "bad.db", tmp_path, faults={"bad": {"TURBINE-01": 200}})
+    stored = stored_ids(run.db_path)
+    expected = sorted(x["seq"] for x in run.log["faults"]["injected"]
+                      if x["kind"] == "bad" and (x["source"], x["epoch"], x["seq"]) in stored)
+    assert len(expected) >= 1 and run.log["record_format"].startswith("v2")
+    snap = read_quality_snapshot(run.db_path)
+    rep = analyze_quality(snap.samples, snap.too_old)
+    assert findings(rep, "TURBINE-01") == [(SENSOR_BAD, q, q, 1) for q in expected]
+    assert findings(rep, "BOILER-01") == []
+    assert rep["sources"]["TURBINE-01"]["plausibility"]["sensor_quality"]["BAD"] == len(expected)
+    assert rep["sources"]["BOILER-01"]["plausibility"]["sensor_quality"]["not_given"] == 0
+
+
+def test_ac23_format_v1_records_still_accepted(faulty):
+    snap = read_quality_snapshot(faulty["plain"].db_path)
+    rep = analyze_quality(snap.samples, snap.too_old)
+    for v in rep["sources"].values():
+        sq = v["plausibility"]["sensor_quality"]
+        assert sq["not_given"] == v["plausibility"]["records"] and sq["BAD"] == 0
+
+
+def test_t12_good_flag_does_not_hide_a_wrong_value():
+    """T12: a GOOD flag is the sender's claim; range, step and stuck checks still run."""
+    rows = [("S", 1, 0, 0, qpayload(540, "GOOD")), ("S", 1, 1, 1, qpayload(900, "GOOD"))]
+    assert findings(analyze_quality(rows)) == [(OUT_OF_RANGE, 1, 1, 1)]

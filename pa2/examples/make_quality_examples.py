@@ -19,6 +19,8 @@ files = {
      "now": 250, "stale_after": 100,
      "samples": [["BOILER-01", 1, i, 90 + i, P("steam_temperature", 540 + i / 10)] for i in range(11)] +
                 [["TURBINE-01", 1, i, 140 + i, {"component": "TURBINE-01", "parameter": "shaft_speed", "value": 3000 + i, "unit": "rpm"}] for i in range(11)]},
+ "ac23_sensor_quality.json": {"_doc": "AC-23 (v1.2): sensor quality flag. seq 0 GOOD, seq 1 UNCERTAIN (checked as usual), seq 2 BAD 900 -> SENSOR_BAD only (not OUT_OF_RANGE, not a step reference), seq 3 no flag (format v1), seq 4 unknown flag 'OK' -> UNPARSEABLE",
+     "samples": [["BOILER-01", 1, i, i, r] for i, r in enumerate([dict(P("steam_temperature", 540), quality="GOOD"), dict(P("steam_temperature", 541), quality="UNCERTAIN"), dict(P("steam_temperature", 900), quality="BAD"), P("steam_temperature", 542), dict(P("steam_temperature", 543), quality="OK")])]},
 }
 for name, data in files.items():
     (ex / name).write_text(json.dumps(data, indent=1) + "\n", encoding="utf-8")

@@ -114,6 +114,6 @@
   <!-- legend -->
   <text x="430" y="525" font-size="11" fill="#333">Threats (docs/threat_model.md): T1 forged ids → C7a input;  T2 gap flood → C7b/C7c;  T3 malformed query → C7c;</text>
   <text x="430" y="542" font-size="11" fill="#333">T4 write through read path → C7a;  T5 tampered DB rows → C7b;  T6 replayed old epoch → C6/C7b;  T7 disclosure → API;  T8 wrong W → C7c/C7b.</text>
-  <text x="430" y="559" font-size="11" fill="#333">T9 wrong limits → C7d;  T10 sender-written time → C7d freshness;  T11 flood of findings → C7d/C7c.</text>
+  <text x="430" y="559" font-size="11" fill="#333">T9 wrong limits → C7d;  T10 sender-written time → C7d freshness;  T11 flood of findings → C7d/C7c;  T12 false sensor flag → C7d.</text>
   <text x="430" y="580" font-size="11" fill="#555">Green = new in PA2. Blue = PA1 receive path, unchanged (NFR-4). Red dashed = trust boundary.</text>
 </svg>

@@ -4,7 +4,8 @@ Project: *Duplicate Detection and Authenticity Verification of Telemetry at the 
 One-Way Channel* (PA1). Module added in PA2: **C7 Data Quality Analysis** for the receiving side.
 Its first part is **gap accounting** (completeness, FR-1…FR-10, version 1.0); version 1.1 adds
 freshness, plausibility of values and a verdict per source (FR-11…FR-15), after the preliminary
-review of 28 December 2026 (see §8). Version 1.1. The draft before clarification is kept unchanged in
+review of 28 December 2026 (see §8); version 1.2 (same day) adds the sensor's own quality flag
+in the record (FR-16, §2.1). Version 1.2. The draft before clarification is kept unchanged in
 [`spec_draft_v0.md`](spec_draft_v0.md); the AI review is in
 [`../ai_logs/pa2/`](../ai_logs/pa2/).
 
@@ -41,6 +42,31 @@ latest `received_at` in the snapshot), `stale_after` (default 100), `stuck_count
 `max_findings` (default 100), the limits table (FR-13) and the verdict thresholds (FR-14). Output:
 per source `completeness`, `freshness`, `plausibility`, `verdict`, `reasons` (FR-11).
 
+### 2.1 Record format (version 1.2, chosen for production use)
+
+One telemetry record is one JSON object in one frame (about 220 bytes in the demo):
+
+```json
+{"component": "TURBINE-01", "parameter": "shaft_speed", "value": 3001.2, "unit": "rpm", "quality": "GOOD"}
+```
+
+| Field | Meaning | Required |
+|---|---|---|
+| `component`, `parameter`, `unit` | which plant component and which measurement | `parameter` yes |
+| `value` | the measured number | yes |
+| `quality` | the sensor's or gateway's own status of this value: `GOOD`, `UNCERTAIN` or `BAD` | no (format v1 records have none) |
+
+The source id, epoch, sequence number and timestamp are in the signed frame header, not in the JSON.
+Why this format: every frame is useful on its own, so one lost frame loses one reading, not a
+whole file; people and programs read it. Why `quality`: industrial protocols carry a status with
+every value. OPC UA status codes have the severities Good, Uncertain and Bad (OPC 10000-4 §7.38),
+and IEC 60870-5-104 values carry a quality descriptor with the bits IV (invalid), NT (not topical),
+SB (substituted), BL (blocked) and OV (overflow). A gateway maps them to the three classes above
+(for example IV set → `BAD`; NT or SB set → `UNCERTAIN`). Without this field the receiver cannot tell
+a working sensor from one that sends garbage. Files (CSV archives, reports) are a different case:
+they are sent whole, and if part is missing the whole file fails its hash; this module analyses
+telemetry records only.
+
 ## 3. Functional requirements (clarified)
 
 Notation: for a source and epoch, `H` = highest stored seq; *missing* = a seq in `[0, H]` that has
@@ -62,6 +88,7 @@ no stored record.
 | FR-12 | Freshness uses the **receiver's** time `received_at`, never a time written by the sender. `silence = now − last received_at of the source`; the source is `stale` when `silence > stale_after`. In the demo one unit of `received_at` is one received frame. |
 | FR-13 | Plausibility, per source, epoch and parameter, in seq order, with a limits table `(min, max, max_step)` per parameter (defaults for the six simulated signals in `quality_analyzer.DEFAULT_LIMITS`): (a) `OUT_OF_RANGE` if `value < min` or `value > max`; (b) `STEP` if `|value − reference| > max_step`, where the reference is the last **in-range** value of the same parameter in the same epoch; (c) `STUCK` for a run of at least `stuck_count` equal consecutive stored values (one finding per run, with first and last seq and the count); (d) `UNPARSEABLE` if the payload is not a JSON object with a non-empty string `parameter` and a finite number `value`. A parameter without limits is counted as `unchecked`. Findings are sorted by (epoch, seq, kind); at most `max_findings` are listed, with `findings_total` and `findings_truncated`. |
 | FR-14 | Verdict per source with reasons: **POOR** if stale, or `loss_ratio > poor_loss` (0.2), or the share of flagged values `> poor_violation` (0.01); otherwise **DEGRADED** if `loss_ratio > degraded_loss` (0.01), or any flagged value, or a missing epoch, or a suspicious gap; otherwise **GOOD**. |
+| FR-16 | Sensor quality flag (v1.2): the optional `quality` field must be `GOOD`, `UNCERTAIN` or `BAD`; any other value makes the record `UNPARSEABLE`; a record without the field (format v1) is accepted. A `BAD` value gives one `SENSOR_BAD` finding and is **not** used for range, step or stuck checks (it is not trusted, also not as a step reference). `GOOD` and `UNCERTAIN` values are checked as usual (the flag is the sender's claim). The report counts per source `sensor_quality` = {GOOD, UNCERTAIN, BAD, not_given}. Verdict: share of `BAD` values `> poor_violation` → POOR (reason `SENSOR_BAD_HIGH`), any `BAD` → DEGRADED (`SENSOR_BAD`). |
 | FR-15 | API `GET /quality[?source=X&max_findings=N]` and CLI `python -m owtel.quality_report`: the same rules as FR-10 (200, 404 unknown source, 400 when `max_findings` is not an integer 1…1000 or is repeated, 405 other methods, 500 invalid stored record, 503 no database file); W as in FR-10. |
 
 ## 4. Non-functional requirements (clarified)
@@ -71,7 +98,8 @@ no stored record.
 | NFR-1 Reproducibility | For the same database snapshot and parameters the gap report and the quality report are byte-identical (JSON with sorted keys, no timestamps), regardless of the order of input rows. |
 | NFR-2 Performance | On the demo database (3 000 records) the gap report and the quality report are each produced in under 1 s; a single range of 2^64 − 2 values is processed in under 1 s (ranges are computed arithmetically, never enumerated). |
 | NFR-3 Bounded output | The report lists at most `max_gaps` ranges per epoch and at most `max_findings` findings per source, whatever the number of gaps or findings. |
-| NFR-4 PA1 unchanged | C7 only reads. No change to the receiver's tables, verdicts or export: all 193 PA1 tests pass and the seed 42 / n 1500 demo keeps export SHA-256 `19b35d6b…665f6`; computing a report does not change the database file. Version 1.1 adds no table or column; the demo fault options are off by default. |
+| NFR-4 PA1 unchanged | C7 only reads. No change to the receiver's tables, verdicts or export: all 193 PA1 tests pass and the seed 42 / n 1500 demo keeps export SHA-256 `19b35d6b…665f6`; computing a report does not change the database file. Version 1.1 adds no table or column; the demo fault options are off by default. Version 1.2: format v2 records (with `quality`) are
+produced only with the demo options `--sensor-quality` or `--bad`; the default run stays format v1. |
 
 ## 5. Example of AI-assisted clarification (Stage 2)
 
@@ -115,6 +143,7 @@ Unless stated otherwise: one source `S`, epoch 1, `W = 64`, `max_gaps = 100`, `j
 | AC-20 Ground truth (quality) | FR-12, FR-13, FR-14, NFR-2, NFR-4 | demo seed 42, n 1500: (a) without faults; (b) `--spike BOILER-01:500 --stuck TURBINE-01:900 --stop BOILER-01:1300`, compared with the faults listed in the run log | (a) no finding, no source stale, both DEGRADED [LOSS] (the channel loses about 9 %), report < 1 s, export SHA-256 as AC-14; (b) findings are exactly the injected faults that reached the database: one `OUT_OF_RANGE` at the spike's seq (BOILER-01) and one `STUCK` run covering exactly the stored stuck samples (TURBINE-01); BOILER-01 stale and POOR, TURBINE-01 not stale, DEGRADED |
 | AC-21 Quality API and CLI | FR-15 | database of AC-20 (b); `GET /quality`, `?source=TURBINE-01`, `?source=NOPE`, `?max_findings=0`, `abc`, `1001`, repeated, `POST`; `:memory:` store; a row with `received_at` −5; every prepared input in `examples/` | 200; 200 (one source); 404; 400 ×4; 405; 503; 500; CLI exit 0 for each input, 3 for an unknown source, 2 for `--stale-after 0` |
 | AC-22 Reproducibility (quality) | NFR-1 | rows of AC-16 (a) and AC-17 plus another source, in 5 random orders with one duplicated row | 5 byte-identical JSON reports |
+| AC-23 Sensor quality flag | FR-16, NFR-4 | (a) `examples/ac23_sensor_quality.json`: seq 0 GOOD 540, seq 1 UNCERTAIN 541, seq 2 BAD 900, seq 3 no flag 542, seq 4 flag `OK`; (b) 100 values, 1 or 5 of them BAD; (c) value 900 flagged GOOD; (d) demo seed 42 n 1500 `--bad TURBINE-01:200` (5 records BAD), run log as truth; (e) PA1 demo without flags | (a) `SENSOR_BAD` seq 2 (no `OUT_OF_RANGE`), `UNPARSEABLE` seq 4, counts GOOD 1 / UNCERTAIN 1 / BAD 1 / not_given 1; (b) DEGRADED [SENSOR_BAD]; POOR [SENSOR_BAD_HIGH]; (c) `OUT_OF_RANGE`; (d) `SENSOR_BAD` exactly at the stored BAD records, nothing on BOILER-01; (e) every record `not_given`, export SHA-256 as AC-14 |
 
 ## 7. Out of scope and assumptions
 
@@ -137,5 +166,6 @@ Unless stated otherwise: one source `S`, epoch 1, `W = 64`, `max_gaps = 100`, `j
 | FR-7 | “A missing range with more than `jump_alert` seq values is marked `suspicious: true`” | “A missing range (as defined in FR-1, before the split of FR-2) … is marked … on every part it is split into” | Defect D2: the implementation flagged each part after the split, so a 4 101-value range split into 4 038 + 63 was not flagged. The intended meaning (the whole missing range) is now explicit; AC-08 (a) expects `[true, true]` instead of `[true, false]`, and AC-08 (b) checks the boundary. |
 | AC-06, AC-12, AC-13 | AC-06 (a) only; AC-12 without the 500 case; AC-13 without a time limit | AC-06 (b); AC-12 tampered database → 500; AC-13 “report < 1 s” | NFR-2 (demo database) and FR-10 (500) had no acceptance check; found in the second review. |
 | AC-13 wording | “also for the restart scenario (BOILER-01 restarts after record 750)” | “… restarts before its record 750, i.e. after 750 records of epoch 1” | “after record 750” could mean after seq 750; the run restarts before index 750 (`run_demo --restart BOILER-01:750`). |
+| Record format (v1.2, 28.12) | Payload `{"component","parameter","value","unit"}` | Optional `quality` (GOOD / UNCERTAIN / BAD) added; FR-16, AC-23, threat T12 | After the review the author asked which data format fits production. One JSON record per frame is kept; the status that OPC UA and IEC 104 send with each value was missing, so the receiver could not tell a broken sensor from a working one. |
 | Module scope (v1.1, 28.12) | “C7 Gap Accounting”: a loss report only (FR-1…FR-10) | “C7 Data Quality Analysis”: gap accounting stays the first part, unchanged; added FR-11…FR-15, NFR-1…NFR-3 extended, AC-15…AC-22 | Preliminary review: the teacher suggested data analysis instead of loss accounting only. Completeness is the first condition of any analysis (an average over data with 9 % missing can mislead), so it is kept and freshness, plausibility and a verdict are built on the same read-only design (ADR-001, addendum). |
 
