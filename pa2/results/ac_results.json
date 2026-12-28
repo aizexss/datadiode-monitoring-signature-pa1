@@ -1,12 +1,12 @@
 {
   "meta": {
-    "commit": "7b75a9b",
+    "commit": "e0fdc2e",
     "demo_plain": {
       "export_sha256": "19b35d6b5d26635ab959977b6822c9815da4466d53c71ba243552494647665f6",
       "frames_sent": 3000,
       "records": 2720
     },
-    "demo_report_ms": 3.4,
+    "demo_report_ms": 3.1,
     "demo_restart": {
       "export_sha256": "65a58184af874d2948683b5fdea74cadeef28f43fc0ba4a2eceb1792d12ab610",
       "frames_sent": 3000,
@@ -53,7 +53,7 @@
     "quality_ground_truth": {
       "boiler_silence": 214,
       "injected": 11,
-      "quality_report_ms": 12.5,
+      "quality_report_ms": 12.4,
       "spike_stored": 1,
       "stuck_stored": [
         903,
@@ -64,7 +64,7 @@
         927
       ]
     },
-    "seconds": 30.8,
+    "seconds": 26.4,
     "total": 22
   },
   "results": [
