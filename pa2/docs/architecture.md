@@ -1,4 +1,4 @@
-# Architecture of C7 and mapping to code
+# Architecture of C7 Data Quality Analysis and mapping to code
 
 ![Architecture](img/fig_architecture.svg)
 
@@ -16,8 +16,9 @@ Decision: [ADR-001](adr/ADR-001-gap-accounting-architecture.md) (option B). Thre
 | SQLite database | single source of truth | tables `records`, `decision_log` (`store.py` `_SCHEMA`) | AC-14 |
 | C7a GapReader | read-only snapshot of ids; verified TOO_OLD only; undo `seq − 2^63` | `src/owtel/gap_reader.py` `read_snapshot()`, `_connect_ro()` | T1, T4, AC-13 |
 | C7b GapAnalyzer | validation, ranges, LOST/PENDING split at `H − W`, ratios, truncation | `src/owtel/gap_analyzer.py` `analyze()`, `_check_row()`, `_missing_ranges()`, `_split()`, `_epoch_report()` | AC-01…AC-11, T2, T5 |
-| TB2 → C7c `/gaps` route | query validation, source filter, error mapping, W from `gap_window` | `src/owtel/api.py` `_route()` → `_gaps()`, `make_server(..., gap_window=W)` | AC-12, T3, T5, T8 |
-| Operator | reads JSON report | `make_server()` (127.0.0.1), `python -m owtel.gap_report --db … / --input examples/…`, or `python -m owtel.run_demo --gaps` | T7, `tests/pa2/test_gap_cli.py` |
+| C7d QualityAnalyzer (v1.1) | freshness by receiver time, plausibility (range, step, stuck, unparseable), verdict with reasons | `src/owtel/quality_analyzer.py` `analyze_quality()`, `_plausibility()`, `_parse()`; reader `gap_reader.read_quality_snapshot()` | AC-15…AC-20, AC-22, T9…T11 |
+| TB2 → C7c `/gaps`, `/quality` routes | query validation, source filter, error mapping, W from `gap_window` | `src/owtel/api.py` `_route()` → `_gaps()` (`quality=True` for `/quality`), `make_server(..., gap_window=W)` | AC-12, AC-21, T3, T5, T8, T11 |
+| Operator | reads JSON report | `make_server()` (127.0.0.1), `python -m owtel.gap_report` / `python -m owtel.quality_report` (`--db …` or `--input examples/…`), or `python -m owtel.run_demo --gaps --quality` | T7, `tests/pa2/test_gap_cli.py` |
 
 ## One working scenario (used in the defence)
 
@@ -31,3 +32,18 @@ Decision: [ADR-001](adr/ADR-001-gap-accounting-architecture.md) (option B). Thre
 5. C7b reports BOILER-01 epoch 1: all gaps LOST (older epoch), `too_old_arrivals` 1; epoch 2: gaps
    near the top are PENDING; source lost 135, pending 4, loss ratio 0.09.
 6. C7c / `--gaps` returns the JSON report (`runs/…-gaps.json`).
+
+## Second scenario: data quality with injected faults (v1.1)
+
+`python -m owtel.run_demo --seed 42 --n 1500 --spike BOILER-01:500 --stuck TURBINE-01:900 --stop BOILER-01:1300 --quality`
+
+1. C1 sends BOILER-01 record 500 with a value far out of range, freezes the TURBINE-01 parameter of
+   record 900 for 10 of its samples, and BOILER-01 stops sending from record 1300.
+2. C2 loses some of these frames as usual (4 of the 10 frozen samples in this run).
+3. C3/C4/C6 store what passes verification, as in PA1.
+4. C7a reads ids, `received_at` and payloads in one read-only transaction.
+5. C7d finds one `OUT_OF_RANGE` (BOILER-01 seq 500), one `STUCK` run over the 6 stored frozen
+   samples (TURBINE-01), BOILER-01 silent for 214 receive ticks → stale → POOR; TURBINE-01 DEGRADED
+   (loss about 9 %).
+6. C7c `/quality` or `--quality` returns the JSON report (`runs/…-quality.json`). AC-20 compares the
+   findings with the faults listed in the run log.

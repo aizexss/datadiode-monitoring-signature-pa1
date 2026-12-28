@@ -3,8 +3,13 @@
     python -m owtel.run_demo --seed 42 --n 1500 --db runs/demo.db
 
 Writes <runs-dir>/<run_id>.json (run_id = seed<seed>-n<n>[-restart-<source>-<i>]).
-PA2 options: --restart SOURCE:I (sender restart), --gaps (C7 gap report <run_id>-gaps.json). An existing database file at --db is
-deleted first, so every run starts from an empty database (needed for AC-09).
+PA2 options: --restart SOURCE:I (sender restart), --gaps (C7 gap report <run_id>-gaps.json).
+PA2 v1.1 (data quality, ground truth for AC-19): --spike SOURCE:I (value of record I far out of
+range), --stuck SOURCE:I (the parameter of record I keeps the same value for STUCK_LENGTH of its
+samples), --stop SOURCE:I (SOURCE sends nothing from record I on), --quality (C7 quality report
+<run_id>-quality.json). Injected faults are listed in the run log ("faults"). Without these options
+the run is identical to PA1. An existing database file at --db is deleted first, so every run
+starts from an empty database (needed for AC-09).
 """
 from __future__ import annotations
 
@@ -36,6 +41,9 @@ BASE_TS_MS = 1_700_000_000_000
 TICK_MS = 1000
 QUARANTINE_LIMIT = 1000
 WINDOW_SIZE = 64          # Week 2: C6 ReplayWindow in front of the database
+SPIKE_SIGMAS = 40         # PA2 v1.1: --spike puts the value 40 sigma above the mean
+STUCK_LENGTH = 10         # PA2 v1.1: --stuck repeats one value for 10 samples of the parameter
+FAULT_KINDS = ("spike", "stuck", "stop")
 
 # (parameter, unit, mean, sigma) per simulated plant component
 SIGNALS = {
@@ -82,14 +90,21 @@ def git_commit() -> str:
 
 def run_demo(seed: int, n: int, db_path, runs_dir="runs",
              profile: dict | None = None,
-             restart_at: dict[str, int] | None = None) -> DemoResult:
+             restart_at: dict[str, int] | None = None,
+             faults: dict[str, dict[str, int]] | None = None) -> DemoResult:
     """restart_at (PA2): {source: i} restarts that sender (epoch + 1, seq 0) before record i.
-    Without it the run is identical to PA1."""
+    faults (PA2 v1.1): {"spike"|"stuck"|"stop": {source: i}}, see the module docstring.
+    Without them the run is identical to PA1."""
     if n < 1:
         raise ValueError("n must be >= 1")
     profile = dict(CHANNEL_PROFILE if profile is None else profile)
     restart_at = dict(restart_at or {})
+    faults = {k: dict(v) for k, v in (faults or {}).items() if v}
+    if set(faults) - set(FAULT_KINDS):
+        raise ValueError(f"fault kinds are {FAULT_KINDS}")
     run_id = f"seed{seed}-n{n}" + "".join(f"-restart-{s}-{i}" for s, i in sorted(restart_at.items()))
+    run_id += "".join(f"-{k}-{s}-{i}" for k in FAULT_KINDS
+                      for s, i in sorted(faults.get(k, {}).items()))
     db_path, runs_dir = Path(db_path), Path(runs_dir)
     db_path.parent.mkdir(parents=True, exist_ok=True)
     runs_dir.mkdir(parents=True, exist_ok=True)
@@ -105,6 +120,31 @@ def run_demo(seed: int, n: int, db_path, runs_dir="runs",
     sim = ChannelSim(seed, attacker_key=attacker, **profile)
     telemetry = random.Random(f"owtel-telemetry|{seed}")   # separate from the channel's stream
 
+    injected: list[dict] = []
+    stuck_value: dict[str, tuple[int, float]] = {}   # source -> (parameter index, value)
+
+    def payload_for(source: str, i: int) -> bytes:
+        payload = make_payload(telemetry, source, i)   # always consume the same randomness
+        signals = SIGNALS[source]
+        k = i % len(signals)
+        parameter, _unit, mean, sigma = signals[k]
+        value = None
+        if faults.get("spike", {}).get(source) == i:
+            value, kind = round(mean + SPIKE_SIGMAS * sigma, 3), "spike"
+        start = faults.get("stuck", {}).get(source)
+        if start is not None and start <= i and k == start % len(signals) \
+                and (i - start) // len(signals) < STUCK_LENGTH:
+            if i == start:
+                stuck_value[source] = (k, json.loads(payload)["value"])
+            value, kind = stuck_value[source][1], "stuck"
+        if value is None:
+            return payload
+        record = json.loads(payload)
+        record["value"] = value
+        injected.append({"kind": kind, "source": source, "i": i, "parameter": parameter,
+                         "value": value})
+        return json.dumps(record, separators=(",", ":")).encode("utf-8")
+
     received = 0
     with Store(str(db_path), run_id, QUARANTINE_LIMIT,
                window_path=str(db_path) + ".window.state", window_size=WINDOW_SIZE) as store:
@@ -119,7 +159,15 @@ def run_demo(seed: int, n: int, db_path, runs_dir="runs",
             for source in SOURCES:
                 if restart_at.get(source) == i:
                     packer.restart(source)
-                sim.send(packer.pack(source, make_payload(telemetry, source, i)))
+                stop = faults.get("stop", {}).get(source)
+                if stop is not None and i >= stop:
+                    make_payload(telemetry, source, i)     # keep the other source's values
+                    continue
+                n_injected = len(injected)
+                frame = packer.pack(source, payload_for(source, i))
+                for item in injected[n_injected:]:
+                    item["epoch"], item["seq"] = packer.send_log[-1].epoch, packer.send_log[-1].seq
+                sim.send(frame)
                 drain()
         sim.flush()
         drain()
@@ -140,6 +188,7 @@ def run_demo(seed: int, n: int, db_path, runs_dir="runs",
             "window_size": WINDOW_SIZE,
             "window_state_bytes": store.window.state_size_bytes(),
             **({"restart_at": restart_at} if restart_at else {}),
+            **({"faults": {"requested": faults, "injected": injected}} if faults else {}),
             "export_sha256": store.export_sha256(),
         }
 
@@ -161,6 +210,13 @@ def main(argv: list[str] | None = None) -> int:
                    help="PA2: restart SOURCE before record I (epoch + 1)")
     p.add_argument("--gaps", action="store_true",
                    help="PA2: also write the C7 gap report <run_id>-gaps.json")
+    for kind, text in (("spike", "value of record I far out of range"),
+                       ("stuck", f"parameter of record I frozen for {STUCK_LENGTH} samples"),
+                       ("stop", "SOURCE sends nothing from record I on")):
+        p.add_argument(f"--{kind}", action="append", default=[], metavar="SOURCE:I",
+                       help=f"PA2 v1.1 fault: {text}")
+    p.add_argument("--quality", action="store_true",
+                   help="PA2 v1.1: also write the C7 quality report <run_id>-quality.json")
     args = p.parse_args(argv)
     if args.n < 1:
         p.error("--n must be at least 1")
@@ -170,8 +226,16 @@ def main(argv: list[str] | None = None) -> int:
         if src not in SOURCES or not idx.isdigit():
             p.error(f"--restart expects SOURCE:I with SOURCE in {SOURCES}")
         restart_at[src] = int(idx)
+    faults: dict[str, dict[str, int]] = {}
+    for kind in FAULT_KINDS:
+        for item in getattr(args, kind):
+            src, _, idx = item.rpartition(":")
+            if src not in SOURCES or not idx.isdigit():
+                p.error(f"--{kind} expects SOURCE:I with SOURCE in {SOURCES}")
+            faults.setdefault(kind, {})[src] = int(idx)
 
-    result = run_demo(args.seed, args.n, args.db, args.runs_dir, restart_at=restart_at)
+    result = run_demo(args.seed, args.n, args.db, args.runs_dir, restart_at=restart_at,
+                      faults=faults)
     log = result.log
     print(f"run {log['run_id']}  (commit {log['git_commit'][:12]}, "
           f"Python {log['python_version']})")
@@ -193,6 +257,20 @@ def main(argv: list[str] | None = None) -> int:
                   f"expected {rep['expected']}, loss ratio {rep['loss_ratio']}, "
                   f"epochs {[e['epoch'] for e in rep['epochs']]}")
         print(f"gap report: {gaps_path}")
+    if args.quality:
+        from .gap_reader import read_quality_snapshot
+        from .quality_analyzer import analyze_quality
+        snap = read_quality_snapshot(result.db_path)
+        report = analyze_quality(snap.samples, snap.too_old, window=WINDOW_SIZE)
+        q_path = result.log_path.with_name(result.log_path.stem + "-quality.json")
+        q_path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        for src, rep in report["sources"].items():
+            kinds = sorted({f["kind"] for f in rep["plausibility"]["findings"]})
+            print(f"quality {src}: {rep['verdict']}  reasons "
+                  f"{[r['code'] for r in rep['reasons']]}, silence "
+                  f"{rep['freshness']['silence']}, findings {rep['plausibility']['findings_total']}"
+                  f" {kinds}")
+        print(f"quality report: {q_path}")
     return 0
 
 

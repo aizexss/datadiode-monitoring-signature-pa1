@@ -1,4 +1,4 @@
-# Threat model of C7 Gap Accounting
+# Threat model of C7 Data Quality Analysis (gap accounting + quality, v1.1)
 
 Based on the architecture diagram [`img/fig_architecture.svg`](img/fig_architecture.svg) and
 [`architecture.md`](architecture.md). Method: trace each data flow that crosses a trust boundary
@@ -6,7 +6,7 @@ or enters a C7 component, and ask how a wrong, forged or oversized input changes
 (STRIDE categories in brackets).
 
 **Trust boundaries.**
-- **TB1**: one-way channel → C3 Verifier. Raw UDP bytes are untrusted: they may be lost, duplicated,
+- **TB1**: one-way channel → C3 Verifier. Raw frame bytes are untrusted: they may be lost, duplicated,
   reordered, corrupted or forged. After C3 (hash + Ed25519) and C4/C6, a stored record is
   authentic and accepted.
 - **TB2**: operator network → C7c `/gaps` route. HTTP requests and their query strings are untrusted.
@@ -23,14 +23,20 @@ or enters a C7 component, and ask how a wrong, forged or oversized input changes
 | T6 | Captured authentic frames of an older epoch are replayed to “fill” gaps [Spoofing, Repudiation] | C6 ReplayWindow (PA1), C7b | Gaps disappear from the report although the data never arrived in time; loss is hidden | C6 rejects older epochs and seq ≤ H − W as `TOO_OLD` (not stored); C7b counts such frames as `too_old_arrivals` and keeps the seq LOST; all gaps of older epochs are final (FR-2, FR-6) | `test_t6_injected_replay_of_older_epoch_does_not_fill_gap`: authentic frame (epoch 1, seq 2) withheld, replayed after epoch 2 started → QUARANTINE/TOO_OLD, report keeps `[2,2]` LOST, `too_old_arrivals` 1; AC-05, AC-07; restart run (1 TOO_OLD counted) |
 | T7 | Anyone on the network reads the gap report [Information disclosure] | API server (`make_server`) | Loss patterns reveal plant operation and channel weaknesses to an attacker | Server binds to 127.0.0.1 by default; read-only GET; no write routes | `test_t7_server_binds_loopback_by_default` |
 | T8 | W used by C7 differs from the receiver's replay window (misconfiguration) [Tampering] | C7c route → C7b | Wrong PENDING/LOST states: real losses shown as pending, or pending frames declared lost | W is an explicit server setting (`make_server(..., gap_window=W)`), else the store's window, else the project value 64; W is echoed in every report so the operator can see it | `test_t8_window_is_explicit_and_echoed`: W 64 and 8 are echoed, and W 8 gives fewer PENDING values on the demo database |
+| T9 | Wrong or tampered limits table or thresholds (misconfiguration) [Tampering] | C7d QualityAnalyzer | Real faults hidden (limits too wide) or false alarms (too narrow); a misleading verdict | Limits and thresholds are parameters with documented defaults, validated (`min ≤ max`, `step > 0`, thresholds in [0, 1]) and echoed in every report | `test_t9_limits_and_thresholds_are_echoed` |
+| T10 | A faulty or captured sender writes fresh-looking timestamps into its data to hide that it stopped or lags [Spoofing] | C7d freshness | A silent source looks alive | Freshness uses only the receiver's `received_at`; times inside the payload or the frame are ignored (FR-12) | `test_t10_freshness_ignores_sender_timestamps` |
+| T11 | Many implausible values (sensor failure or flood of bad but authentic data) [Denial of service] | C7d, C7c `/quality` | Oversized response | At most `max_findings` (≤ 1 000) findings per source, exact `findings_total`, `findings_truncated` | `test_t11_findings_are_bounded`, AC-21 |
 
 **Residual risks (accepted).**
 - No authentication on the API: protection relies on the loopback default and host access control.
 - T2 bounds ranges per epoch; a source with very many epochs still gives a long response, and parallel full-scan requests on the threaded server are not rate-limited.
 - A plausible but false edit of the database (a valid row inserted by someone with file access) is
   not detected; this would need signed records or a hash chain over the database (future work).
-- Tail loss and lost epochs are not measured (FR-4, FR-5); an attacker who suppresses the last
-  frames of a stream is not detected by C7.
+- Tail loss and lost epochs are not measured (FR-4, FR-5). Since v1.1 a source whose frames are
+  suppressed becomes stale (FR-12), but only after `stale_after`; suppression of a few last frames
+  is still not detected.
+- An authentic sender that sends wrong but plausible values (inside the limits, no jump, not
+  frozen) is not detected: plausibility checks only physical limits, not the meaning of the data.
 
 **Control used in PA5:** T1 — “only authenticated identifiers enter gap accounting”, verified by
 `test_t1_only_authenticated_identifiers_are_used` and AC-13.

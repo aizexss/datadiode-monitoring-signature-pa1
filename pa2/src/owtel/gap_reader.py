@@ -1,6 +1,7 @@
 """C7a GapReader: read-only access to the receiver database for gap accounting (ADR-001).
 
     read_snapshot(db_path) -> Snapshot(records, too_old)
+    read_quality_snapshot(db_path) -> QualitySnapshot(samples, too_old)   (C7d, PA2 v1.1)
 
 Opens SQLite with mode=ro, so this component cannot change the receiver's data (NFR-4,
 threat T4). Returns only identifiers of
@@ -53,3 +54,26 @@ def read_snapshot(db_path: str | Path) -> Snapshot:
                        " AND source IS NOT NULL AND source_label = source")]
         conn.rollback()
     return Snapshot(records, too_old)
+
+
+@dataclass(frozen=True)
+class QualitySnapshot:
+    samples: list[tuple]
+    too_old: list[tuple]
+
+
+def read_quality_snapshot(db_path: str | Path) -> QualitySnapshot:
+    """Stored records with receive time and payload (C7d), plus authentic TOO_OLD rejections,
+    in one read transaction. Same trust rule as read_snapshot (threat T1)."""
+    with closing(_connect_ro(db_path)) as conn:
+        conn.execute("BEGIN")
+        samples = [(s, e, q + _SEQ_OFFSET if isinstance(q, int) else q, r, p)
+                   for s, e, q, r, p in conn.execute(
+                       "SELECT source, epoch, seq, received_at, payload FROM records")]
+        too_old = [(s, e, q + _SEQ_OFFSET if isinstance(q, int) else q)
+                   for s, e, q in conn.execute(
+                       "SELECT source, epoch, seq FROM decision_log"
+                       " WHERE verdict = 'QUARANTINE' AND reason = 'TOO_OLD'"
+                       " AND source IS NOT NULL AND source_label = source")]
+        conn.rollback()
+    return QualitySnapshot(samples, too_old)

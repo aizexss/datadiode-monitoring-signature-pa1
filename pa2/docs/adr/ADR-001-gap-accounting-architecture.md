@@ -56,3 +56,23 @@ report is within NFR-2 for the project's data volume.
   becomes LOST.
 - Mapping to code: `src/owtel/gap_reader.py` (GapReader), `src/owtel/gap_analyzer.py`
   (GapAnalyzer), `src/owtel/api.py` route `/gaps` (see `docs/architecture.md`).
+
+## Addendum (28.12.2026): extension to data quality analysis
+
+After the preliminary review the scope grew from gap accounting to data quality analysis
+(specification v1.1, FR-11…FR-15). The decision was re-checked against the same criteria:
+
+- **Option B extends without new risk.** Freshness, plausibility and the verdict need only data
+  that is already in the snapshot (`received_at`, payload). C7a reads them in the same read-only
+  transaction (`read_quality_snapshot()`), a new pure function C7d `analyze_quality()` builds on
+  `analyze()`, and C7c gets the route `/quality`. NFR-4 still holds: no table, column or verdict of
+  PA1 changes, and the demo without fault options keeps its export SHA-256.
+- **Option A would have grown worse.** A counter inside `Store.apply()` would now have to keep the
+  last value, the reference value and the run length per parameter in a second state file, and every
+  change of the limits table would require rebuilding that state from the database anyway.
+- **New limitation.** The quality report reads all payloads (about 3 000 rows in the demo, measured
+  in `results/ac_results.md`, well under NFR-2). Checks run when the report is requested, so a
+  stuck sensor or a silent source is reported, not alarmed. A real-time alarm remains a reason for
+  option A (consequence (c) above).
+- Mapping to code: `src/owtel/quality_analyzer.py` (C7d), `gap_reader.read_quality_snapshot()`,
+  `api.py` route `/quality`, CLI `python -m owtel.quality_report`.

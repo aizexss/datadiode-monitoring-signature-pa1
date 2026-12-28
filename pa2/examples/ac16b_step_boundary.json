@@ -1,0 +1,29 @@
+{
+ "_doc": "AC-16 (b): a change of exactly 26 (the limit) is not a STEP",
+ "samples": [
+  [
+   "BOILER-01",
+   1,
+   0,
+   0,
+   {
+    "component": "BOILER-01",
+    "parameter": "steam_temperature",
+    "value": 540,
+    "unit": "C"
+   }
+  ],
+  [
+   "BOILER-01",
+   1,
+   1,
+   1,
+   {
+    "component": "BOILER-01",
+    "parameter": "steam_temperature",
+    "value": 566,
+    "unit": "C"
+   }
+  ]
+ ]
+}

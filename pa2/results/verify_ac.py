@@ -1,4 +1,4 @@
-"""Stage 6: run every acceptance check AC-01..AC-14 and record input, expected, actual, status.
+"""Stage 6: run every acceptance check AC-01..AC-22 and record input, expected, actual, status.
 
     python results/verify_ac.py          # writes results/ac_results.md and results/ac_results.json
 
@@ -23,7 +23,8 @@ sys.path.insert(0, str(ROOT / "src"))
 from owtel import run_demo as demo                       # noqa: E402
 from owtel.api import route                              # noqa: E402
 from owtel.gap_analyzer import GapInputError, analyze    # noqa: E402
-from owtel.gap_reader import read_snapshot               # noqa: E402
+from owtel.gap_reader import read_quality_snapshot, read_snapshot  # noqa: E402
+from owtel.quality_analyzer import analyze_quality        # noqa: E402
 from owtel.store import Store                            # noqa: E402
 
 S = "S"
@@ -50,6 +51,168 @@ def g(e):
 def check(ac, inp, expected, actual):
     results.append({"ac": ac, "input": inp, "expected": expected, "actual": actual,
                     "status": "PASS" if expected == actual else "FAIL"})
+
+
+def qpay(parameter, value, source=S):
+    return json.dumps({"component": source, "parameter": parameter, "value": value}).encode()
+
+
+def steam(values, epoch=1, start=0, source=S):
+    return [(source, epoch, start + i, start + i, qpay("steam_temperature", v, source))
+            for i, v in enumerate(values)]
+
+
+def qf(report, source=S):
+    return [[f["kind"], f["seq"], f["last_seq"], f["count"]]
+            for f in report["sources"][source]["plausibility"]["findings"]]
+
+
+def verdict(report, source=S):
+    v = report["sources"][source]
+    return [v["verdict"], [r["code"] for r in v["reasons"]]]
+
+
+def quality_checks(tmp: Path, plain) -> None:
+    """AC-15..AC-22 (PA2 v1.1, data quality)."""
+    ex = ROOT / "examples"
+
+    def from_file(name):
+        data = json.loads((ex / name).read_text(encoding="utf-8"))
+        samples = [tuple(r[:4]) + ((r[4] if isinstance(r[4], str) else
+                                    json.dumps(r[4], separators=(",", ":"))).encode(),)
+                   for r in data["samples"]]
+        kw = {k: data[k] for k in ("now", "stale_after") if k in data}
+        return analyze_quality(samples, **kw)
+
+    r = from_file("ac15_out_of_range.json")
+    bad = [b"[1, 2]", b'{"parameter": "steam_temperature"}',
+           b'{"parameter": "steam_temperature", "value": true}',
+           b'{"parameter": "steam_temperature", "value": NaN}',
+           b'{"parameter": "steam_temperature", "value": "540"}', b"\xff\xfe"]
+    unparse = all(qf(analyze_quality([(S, 1, 0, 0, b)]))[0][0] == "UNPARSEABLE" for b in bad)
+    pl = r["sources"]["BOILER-01"]["plausibility"]
+    check("AC-15 Out of range, unparseable", "examples/ac15_out_of_range.json; 6 unusable payloads",
+          {"findings": [["OUT_OF_RANGE", 2, 2, 1], ["UNPARSEABLE", 4, 4, 1]], "checked": 4,
+           "unchecked": 1, "unusable_payloads_unparseable": True},
+          {"findings": qf(r, "BOILER-01"), "checked": pl["checked"], "unchecked": pl["unchecked"],
+           "unusable_payloads_unparseable": unparse})
+    check("AC-16 Step", "examples/ac16a, ac16b; 540 (epoch 1) then 569 (epoch 2)",
+          {"a": [["OUT_OF_RANGE", 2, 2, 1], ["STEP", 4, 4, 1]], "b": [], "c": []},
+          {"a": qf(from_file("ac16a_step_reference.json"), "BOILER-01"),
+           "b": qf(from_file("ac16b_step_boundary.json"), "BOILER-01"),
+           "c": qf(analyze_quality(steam([540], epoch=1) + steam([569], epoch=2)))})
+    check("AC-17 Stuck", "examples/ac17a (6 stored equal values), ac17b (5)",
+          {"a": [["STUCK", 1, 7, 6]], "b": []},
+          {"a": qf(from_file("ac17a_stuck.json"), "BOILER-01"),
+           "b": qf(from_file("ac17b_not_stuck.json"), "BOILER-01")})
+    r = from_file("ac18_freshness.json")
+    r2 = analyze_quality(steam([540, 541]) + [("T", 1, 0, 500, qpay("shaft_speed", 3000, "T"))])
+    check("AC-18 Freshness", "examples/ac18_freshness.json (now 250, stale_after 100); now not given",
+          {"BOILER-01": [150, True], "TURBINE-01": [100, False], "default_now": 500},
+          {"BOILER-01": [r["sources"]["BOILER-01"]["freshness"]["silence"],
+                         r["sources"]["BOILER-01"]["freshness"]["stale"]],
+           "TURBINE-01": [r["sources"]["TURBINE-01"]["freshness"]["silence"],
+                          r["sources"]["TURBINE-01"]["freshness"]["stale"]],
+           "default_now": r2["now"]})
+
+    def lossy(k, n=100):
+        return steam([540 + (i % 7) / 10 for i in range(n)])[k:]
+    one = steam([540 + (i % 7) / 10 for i in range(200)])
+    one[50] = (S, 1, 50, 50, qpay("steam_temperature", 900))
+    three = list(one)
+    three[60] = (S, 1, 60, 60, qpay("steam_temperature", 900))
+    three[70] = (S, 1, 70, 70, qpay("steam_temperature", 900))
+    stale = steam([540 + i / 10 for i in range(20)]) + [("T", 1, 0, 300, qpay("shaft_speed", 3000, "T"))]
+    check("AC-19 Verdict", "clean; 5/100 LOST; 30/100 LOST; stale; 1/200 and 3/200 out of range; missing epoch",
+          {"a": ["GOOD", []], "b": ["DEGRADED", ["LOSS"]], "c": ["POOR", ["LOSS_HIGH"]],
+           "d": ["POOR", ["STALE"]], "e": ["DEGRADED", ["IMPLAUSIBLE"]],
+           "f": ["POOR", ["IMPLAUSIBLE_HIGH"]], "g": ["DEGRADED", ["MISSING_EPOCHS"]]},
+          {"a": verdict(analyze_quality(steam([540 + i / 10 for i in range(20)]))),
+           "b": verdict(analyze_quality(lossy(5))), "c": verdict(analyze_quality(lossy(30))),
+           "d": verdict(analyze_quality(stale)), "e": verdict(analyze_quality(one)),
+           "f": verdict(analyze_quality(three)),
+           "g": verdict(analyze_quality(steam([540, 540.1], epoch=1) + steam([540.2, 540.3], epoch=3)))})
+
+    # AC-20 ground truth: faults injected by the demo, listed in its run log
+    snap = read_quality_snapshot(plain.db_path)
+    t0 = time.perf_counter()
+    clean = analyze_quality(snap.samples, snap.too_old)
+    quality_ms = round((time.perf_counter() - t0) * 1000, 1)
+    faults = {"spike": {"BOILER-01": 500}, "stuck": {"TURBINE-01": 900}, "stop": {"BOILER-01": 1300}}
+    run = demo.run_demo(42, 1500, tmp / "faulty.db", tmp, faults=faults)
+    conn = sqlite3.connect(run.db_path)
+    stored = {(s_, e_, q + 2 ** 63) for s_, e_, q in conn.execute("SELECT source, epoch, seq FROM records")}
+    conn.close()
+    inj = run.log["faults"]["injected"]
+    spike = [[ "OUT_OF_RANGE", x["seq"], x["seq"], 1] for x in inj
+             if x["kind"] == "spike" and (x["source"], x["epoch"], x["seq"]) in stored]
+    stuck = sorted(x["seq"] for x in inj if x["kind"] == "stuck"
+                   and (x["source"], x["epoch"], x["seq"]) in stored)
+    fsnap = read_quality_snapshot(run.db_path)
+    fr = analyze_quality(fsnap.samples, fsnap.too_old)
+    QUALITY_GT.update({"injected": len(inj), "spike_stored": len(spike), "stuck_stored": stuck,
+                       "boiler_silence": fr["sources"]["BOILER-01"]["freshness"]["silence"],
+                       "quality_report_ms": quality_ms})
+    check("AC-20 Ground truth (quality)", "demo seed 42 n 1500: (a) no faults; (b) --spike BOILER-01:500 "
+          "--stuck TURBINE-01:900 --stop BOILER-01:1300, run log as truth",
+          {"a_findings": 0, "a_stale": [False, False], "a_verdicts": ["DEGRADED", "DEGRADED"],
+           "a_under_1s": True, "a_export_sha256": PA1_EXPORT,
+           "b_BOILER-01": spike, "b_TURBINE-01": [["STUCK", stuck[0], stuck[-1], len(stuck)]],
+           "b_stale": [True, False], "b_verdicts": ["POOR", "DEGRADED"]},
+          {"a_findings": sum(v["plausibility"]["findings_total"] for v in clean["sources"].values()),
+           "a_stale": [clean["sources"][x]["freshness"]["stale"] for x in ("BOILER-01", "TURBINE-01")],
+           "a_verdicts": [clean["sources"][x]["verdict"] for x in ("BOILER-01", "TURBINE-01")],
+           "a_under_1s": quality_ms < 1000, "a_export_sha256": plain.log["export_sha256"],
+           "b_BOILER-01": qf(fr, "BOILER-01"), "b_TURBINE-01": qf(fr, "TURBINE-01"),
+           "b_stale": [fr["sources"][x]["freshness"]["stale"] for x in ("BOILER-01", "TURBINE-01")],
+           "b_verdicts": [fr["sources"][x]["verdict"] for x in ("BOILER-01", "TURBINE-01")]})
+
+    # AC-21 API and CLI
+    codes = {}
+    with Store(str(run.db_path), "verify") as st:
+        for q in ("", "?source=TURBINE-01", "?source=NOPE", "?max_findings=0", "?max_findings=abc",
+                  "?max_findings=1001", "?max_findings=1&max_findings=2"):
+            codes["GET /quality" + q] = route(st, "GET", "/quality" + q, gap_window=64)[0]
+        codes["POST /quality"] = route(st, "POST", "/quality")[0]
+    with Store(":memory:", "mem") as st:
+        codes[":memory:"] = route(st, "GET", "/quality")[0]
+    bad_db = tmp / "tampered_q.db"
+    with Store(str(bad_db), "x"):
+        pass
+    conn = sqlite3.connect(bad_db)
+    conn.execute("INSERT INTO records (source, epoch, seq, payload, payload_sha256, received_at,"
+                 " run_id) VALUES ('S', 1, 0, x'00', 'h', -5, 'x')")
+    conn.commit()
+    conn.close()
+    with Store(str(bad_db), "x") as st:
+        codes["tampered"] = route(st, "GET", "/quality")[0]
+    cli = []
+    for f in sorted(ex.glob("ac*.json")):
+        if "samples" in json.loads(f.read_text(encoding="utf-8")):
+            cli.append(subprocess.run([sys.executable, "-m", "owtel.quality_report", "--input", str(f)],
+                                      cwd=ROOT, env={**__import__("os").environ, "PYTHONPATH": str(ROOT / "src")},
+                                      capture_output=True).returncode)
+    check("AC-21 Quality API and CLI", "faulty demo DB; 8 requests; :memory:; tampered row; CLI on every quality example",
+          {"GET /quality": 200, "GET /quality?source=TURBINE-01": 200, "GET /quality?source=NOPE": 404,
+           "GET /quality?max_findings=0": 400, "GET /quality?max_findings=abc": 400,
+           "GET /quality?max_findings=1001": 400, "GET /quality?max_findings=1&max_findings=2": 400,
+           "POST /quality": 405, ":memory:": 503, "tampered": 500, "cli_exit_codes_all_0": True},
+          {**codes, "cli_exit_codes_all_0": bool(cli) and all(c == 0 for c in cli)})
+
+    rows_ = steam([540, 541, 600, 542, 569]) + steam([545.5] * 7, start=5) + \
+        [("T", 2, 3, 40, qpay("shaft_speed", 3001, "T"))]
+    ref = json.dumps(analyze_quality(rows_), sort_keys=True)
+    rng = random.Random(7)
+    same = []
+    for _ in range(5):
+        x = rows_[:] + [rows_[3]]
+        rng.shuffle(x)
+        same.append(json.dumps(analyze_quality(x), sort_keys=True) == ref)
+    check("AC-22 Reproducibility (quality)", "AC-16/AC-17 rows + another source, 5 random orders + duplicate",
+          {"identical": [True] * 5}, {"identical": same})
+
+
+QUALITY_GT: dict = {}
 
 
 def main() -> int:
@@ -232,6 +395,8 @@ def main() -> int:
           {"pa1_tests_passed": pa1_passed, "pa1_failed": "failed" in last,
            "export_sha256": plain.log["export_sha256"], "db_file_unchanged": before == after})
 
+    quality_checks(tmp, plain)
+
     try:
         commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT,
                                 capture_output=True, text=True).stdout.strip() or "unknown"
@@ -240,7 +405,7 @@ def main() -> int:
     meta = {"commit": commit, "python": platform.python_version(), "platform": platform.system(),
             "seconds": round(time.perf_counter() - t_start, 1),
             "passed": sum(r["status"] == "PASS" for r in results), "total": len(results),
-            "ground_truth": gt, "demo_report_ms": demo_report_ms,
+            "ground_truth": gt, "demo_report_ms": demo_report_ms, "quality_ground_truth": QUALITY_GT,
             "demo_plain": {k: plain.log[k] for k in ("frames_sent", "records", "export_sha256")},
             "demo_restart": {k: restart.log[k] for k in ("frames_sent", "records", "export_sha256",
                                                          "verdicts")}}
@@ -252,10 +417,11 @@ def main() -> int:
         text = json.dumps(v, sort_keys=True, default=str)
         return text.replace("|", "\\|")
 
-    lines = ["# PA2 verification results (AC-01…AC-14)", "",
+    lines = ["# PA2 verification results (AC-01…AC-22)", "",
              f"Generated by `python results/verify_ac.py` — commit `{commit}`, Python {meta['python']}, "
              f"{meta['platform']}; {meta['passed']}/{meta['total']} PASS in {meta['seconds']} s. "
-             f"Gap report on the demo database (read + analyse, NFR-2): {demo_report_ms} ms.", "",
+             f"Gap report on the demo database (read + analyse, NFR-2): {demo_report_ms} ms; "
+             f"quality report (analyse): {QUALITY_GT.get('quality_report_ms')} ms.", "",
              "| Criterion | Input | Expected | Actual | Status |", "|---|---|---|---|---|"]
     for r in results:
         lines.append(f"| {r['ac']} | {r['input']} | `{short(r['expected'])}` | `{short(r['actual'])}` | "
@@ -267,6 +433,11 @@ def main() -> int:
         for key in sorted(v["true_missing"]):
             lines.append(f"| {name} | {key} | {v['true_missing'][key]} | {v['reported_missing'].get(key)} | "
                          f"{v['undetectable_tail']} | {v['too_old_entries']} |")
+    q = QUALITY_GT
+    lines += ["", "## AC-20 detail (faults injected by the demo vs. findings)", "",
+              f"Injected samples: {q.get('injected')}; spike stored: {q.get('spike_stored')}; "
+              f"stuck samples stored (seq): {q.get('stuck_stored')}; BOILER-01 silence after --stop: "
+              f"{q.get('boiler_silence')} (stale_after 100)."]
     (ROOT / "results" / "ac_results.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     for r in results:
         print(f"{r['status']}  {r['ac']}")

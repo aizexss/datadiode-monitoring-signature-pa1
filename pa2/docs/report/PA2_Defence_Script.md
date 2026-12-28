@@ -38,7 +38,10 @@ python -m owtel.run_demo --seed 42 --n 1500 --db runs/restart.db --restart BOILE
 ```
 - Expected output: BOILER-01 lost 135, pending 4, epochs [1, 2]; TURBINE-01 lost 137, pending 5.
 - Open `runs/seed42-n1500-restart-BOILER-01-750-gaps.json`: epoch 1 has only LOST gaps and `too_old_arrivals` 1 → AC-05/AC-07.
-- `python results/verify_ac.py` → 14/14 PASS; AC-13: reported missing = sender's send log, per source and epoch.
+- `python results/verify_ac.py` → 22/22 PASS; AC-13: reported missing = sender's send log, per source and epoch.
+- Data quality (v1.1, if asked or time allows):
+  `python -m owtel.run_demo --seed 42 --n 1500 --db runs/faulty.db --spike BOILER-01:500 --stuck TURBINE-01:900 --stop BOILER-01:1300 --quality`
+  → BOILER-01 POOR (STALE, one OUT_OF_RANGE at seq 500), TURBINE-01 DEGRADED (one STUCK run); AC-20: findings = injected faults that reached the database.
 - Defects: D1 (found by AC-08, fix `_split()`) and D2 (found by the independent review: `suspicious` decided before the split); limitations: tail loss and lost epochs only signalled; no API auth;
   software channel, synthetic data.
 
@@ -49,3 +52,5 @@ python -m owtel.run_demo --seed 42 --n 1500 --db runs/restart.db --restart BOILE
 3. *How do you know the control works?* Test T1 sends a forged huge-seq frame; it is quarantined and no gap appears.
 4. *When would option A win?* Retention, scale beyond NFR-2, need for real-time alarms.
 5. *What did verification reveal?* D1 (range crossing H − W); requirement changes FR-5, FR-8 (kept in spec §8).
+6. *Why loss accounting and not data analysis?* It is the first part of data analysis: completeness. Since v1.1 the same
+   read-only design adds freshness, plausibility and a verdict per source (FR-11…FR-15, AC-15…AC-22).

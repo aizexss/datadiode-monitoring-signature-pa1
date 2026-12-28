@@ -1,21 +1,21 @@
 <header>
 <p class="tp-course" style="text-align:left;margin-bottom:4px">AI-Assisted Software Development · Practical Assignment 2 · Aibar Ibragimov, SSE-2601M</p>
 <h1 class="title">Duplicate Detection and Authenticity Verification of Telemetry at the Receiving Side of a One-Way Channel</h1>
-<p class="subtitle">Practical Assignment 2, stage by stage, for our project: design part for preliminary review. Module C7 “Gap Accounting”: specification, architecture, threat model, verification method.</p>
+<p class="subtitle">Practical Assignment 2, stage by stage, for our project: design part for preliminary review. Module C7 “Data Quality Analysis”: specification, architecture, threat model, verification method.</p>
 <p class="date">Repository: <a href="https://github.com/aizexss/datadiode-monitoring-signature-pa1/tree/main/pa2">github.com/aizexss/datadiode-monitoring-signature-pa1/tree/main/pa2</a> · 26 December 2026</p>
 </header>
 
 ## 0. Objective and General Task
 
-**Module.** The PA1 prototype receives signed telemetry from simulated plant components (`BOILER-01`, `TURBINE-01`) at the end of a one-way channel (data diode). It checks SHA-256 and the Ed25519 signature, removes replays with a window of W = 64, stores verified records in SQLite and serves them through a read-only API. **C7 Gap Accounting** reports, for each source and epoch, which sequence numbers never reached the receiver, whether each gap is still *pending* (the replay window can still accept the frame) or already *lost* (it never can), and the loss ratio.
+**Module.** The PA1 prototype receives signed telemetry from simulated plant components (`BOILER-01`, `TURBINE-01`) at the end of a one-way channel (data diode). It checks SHA-256 and the Ed25519 signature, removes replays with a window of W = 64, stores verified records in SQLite and serves them through a read-only API. **C7 Data Quality Analysis** tells the operator whether the received data can be trusted. Its first part is **gap accounting** (completeness): for each source and epoch, which sequence numbers never reached the receiver, whether each gap is still *pending* (the replay window can still accept the frame) or already *lost* (it never can), and the loss ratio. On top of it, C7 checks **freshness** (a source that went silent), **plausibility** of the values (out of range, sudden step, frozen sensor, unusable data) and gives a **verdict** per source: GOOD, DEGRADED or POOR, with the reasons. Completeness comes first because any analysis of values can mislead when part of the data is missing.
 
 | Requirement | Our project | |
 |---|---|---|
-| Module with identifiable **inputs** | identifiers `(source, epoch, seq)` of verified records; authentic TOO_OLD rejections; parameters W, `max_gaps`, `jump_alert` | ✓ |
-| … identifiable **outputs** | JSON gap report: LOST/PENDING ranges, lost, pending, expected, loss ratio, `too_old_arrivals`, `missing_epochs` | ✓ |
-| … and a **method of verification** | 14 acceptance criteria with exact expected values; comparison with the sender's send log (ground truth); one check per threat control (Stage 6) | ✓ |
+| Module with identifiable **inputs** | of verified records: identifiers `(source, epoch, seq)`, receive time, telemetry value; authentic TOO_OLD rejections; parameters W, `max_gaps`, `jump_alert`, `stale_after`, limits table | ✓ |
+| … identifiable **outputs** | JSON gap report (LOST/PENDING ranges, lost, pending, loss ratio, `missing_epochs`) and quality report (completeness, freshness, plausibility findings, verdict with reasons) | ✓ |
+| … and a **method of verification** | 22 acceptance criteria with exact expected values; comparison with the sender's send log and with faults injected by the demo (ground truth); one check per threat control (Stage 6) | ✓ |
 | **Main question:** how do the requirements influence the architecture? | three requirements decide it: the verified receive path must not change (NFR-4), the same data must give the same report (NFR-1), and LOST must mean exactly “the replay window can no longer accept the frame” (FR-2). They lead to a read-only, separate module (Stage 4) | ✓ |
-| … and which results show compliance? | AC-01…AC-14, above all AC-13: the reported gaps must equal the records the sender sent and the receiver does not hold | ✓ |
+| … and which results show compliance? | AC-01…AC-22, above all AC-13 (reported gaps = records sent but not stored) and AC-20 (findings = faults injected into the demo) | ✓ |
 
 ## Stage 1. Analyze the Prototype Test Results
 
@@ -26,7 +26,7 @@
 | Describe the actual behaviour of the prototype | see the observation below | `results/observation.txt` | ✓ |
 | Describe the decision that must be made | which data must be recovered by other means, and whether a gap is final or the frame can still arrive | spec §1 | ✓ |
 | Module purpose, inputs, outputs | see Section 0 | spec §2 | ✓ |
-| Functional requirements: operations, results, special cases | FR-1…FR-10 (table below) | spec §3 | ✓ |
+| Functional requirements: operations, results, special cases | FR-1…FR-15 (table below) | spec §3 | ✓ |
 | Verifiable non-functional requirements | NFR-1…NFR-4 (table below) | spec §4 | ✓ |
 | **Deliverable:** observation + draft specification | draft before the AI review | `docs/spec_draft_v0.md` | ✓ |
 
@@ -46,14 +46,19 @@
 | FR-8 | At most `max_gaps` ranges are listed; counts stay exact; truncation is flagged |
 | FR-9 | Invalid input (seq outside 0…2^64−1, epoch outside 0…2^32−1, empty source, wrong type) is rejected with the row named |
 | FR-10 | `GET /gaps` with optional `source` and `max_gaps` (1…1 000); errors: 400 bad query, 404 unknown source, 405 other method, 500 invalid stored record, 503 no database file |
+| FR-11 | Quality report per source: completeness (from FR-1…FR-9), freshness, plausibility, verdict with reasons; every parameter echoed |
+| FR-12 | Freshness by the **receiver's** time: silence = now − last receive time; stale if silence > `stale_after` (100) |
+| FR-13 | Plausibility per parameter with limits (min, max, max step): OUT_OF_RANGE; STEP against the last in-range value; STUCK for ≥ 6 equal values in a row; UNPARSEABLE data |
+| FR-14 | Verdict: POOR if stale, loss > 20 % or flagged values > 1 %; DEGRADED if loss > 1 %, any flagged value, a missing epoch or a suspicious gap; otherwise GOOD |
+| FR-15 | `GET /quality` and CLI with the same error rules as FR-10 |
 
 **Non-functional requirements.**
 
 | ID | Requirement | How it is measured |
 |---|---|---|
-| NFR-1 | Same data → byte-identical report, whatever the row order | compare JSON of shuffled inputs |
-| NFR-2 | Report in < 1 s for the demo database (3 000 records) and for one gap of 2^64 − 2 values | measured time |
-| NFR-3 | Output size bounded by `max_gaps` | count listed ranges |
+| NFR-1 | Same data → byte-identical gap and quality report, whatever the row order | compare JSON of shuffled inputs |
+| NFR-2 | Each report in < 1 s for the demo database (3 000 records); gap report < 1 s for one gap of 2^64 − 2 values | measured time |
+| NFR-3 | Output size bounded by `max_gaps` and `max_findings` | count listed ranges and findings |
 | NFR-4 | PA1 behaviour unchanged | 193 PA1 tests, export SHA-256, database file hash before and after a report |
 
 ## Stage 2. Clarify the Requirements with an AI Assistant
@@ -76,10 +81,10 @@
 
 | Requirement of the assignment | Our project | Where | |
 |---|---|---|---|
-| For each significant requirement: conditions of the check and expected result | 14 criteria, each with the requirements it checks, the input and an exact expected value | spec §6 | ✓ |
-| Normal inputs | AC-01, AC-02, AC-05, AC-07, AC-13 | spec §6 | ✓ |
-| Boundary inputs | AC-03 (exactly `H − W`), AC-04 (seq 0 missing), AC-06 (missing epochs), AC-08 (2^64 jump; 4 096 vs 4 097), AC-09 (2 000 gaps) | spec §6 | ✓ |
-| Invalid inputs | AC-11 (bad rows, W = 0), AC-12 (bad queries, unknown source, POST, damaged database) | spec §6 | ✓ |
+| For each significant requirement: conditions of the check and expected result | 22 criteria, each with the requirements it checks, the input and an exact expected value | spec §6 | ✓ |
+| Normal inputs | AC-01, AC-02, AC-05, AC-07, AC-13, AC-20 | spec §6 | ✓ |
+| Boundary inputs | AC-03 (exactly `H − W`), AC-04 (seq 0 missing), AC-06 (missing epochs), AC-08 (2^64 jump; 4 096 vs 4 097), AC-09 (2 000 gaps), AC-16 (step exactly at the limit), AC-17 (5 vs 6 equal values), AC-18 (silence exactly at the limit) | spec §6 | ✓ |
+| Invalid inputs | AC-11 (bad rows, W = 0), AC-12 and AC-21 (bad queries, unknown source, POST, damaged database), AC-15 (unusable data) | spec §6 | ✓ |
 | Save the specification and the criteria | committed as the Week 3 version of the specification | `docs/specification.md` | ✓ |
 | Prepared input data for the checks | one input file per criterion | `examples/` | ✓ |
 
@@ -99,6 +104,14 @@
 | AC-12 API | FR-10 | `GET /gaps` with good and bad queries, POST | 200 / 400 / 404 / 405; damaged database → 500 |
 | AC-13 Ground truth | FR-1, 2, NFR-2 | demo run, also with a sender restart | reported LOST ∪ PENDING = sent − stored |
 | AC-14 PA1 unchanged | NFR-4 | PA1 tests, demo export, DB file | 193 pass; same SHA-256; DB unchanged |
+| AC-15 Out of range, bad data | FR-13 | steam 540, 541, 600, 542; data `not json`; unknown parameter | OUT_OF_RANGE seq 2, UNPARSEABLE seq 4, 1 unchecked |
+| AC-16 Step | FR-13 | (a) 540, 541, 600, 542, 569; (b) 540, 566 | (a) STEP only at 569 (542 compared with 541, not 600); (b) none |
+| AC-17 Frozen sensor | FR-13 | (a) 6 equal values (one missing in between); (b) 5 | (a) one STUCK run, count 6; (b) none |
+| AC-18 Freshness | FR-12 | now 250: source A last at 100, B at 150 | A silence 150, stale; B 100, not stale |
+| AC-19 Verdict | FR-14 | clean; 5 % lost; 30 % lost; stale; 1 and 3 of 200 values bad; missing epoch | GOOD; DEGRADED; POOR; POOR; DEGRADED; POOR; DEGRADED |
+| AC-20 Ground truth (quality) | FR-12…14 | demo with an injected spike, a frozen sensor and a source that stops | findings = injected faults that reached the database; stopped source stale and POOR; clean demo: 0 findings |
+| AC-21 Quality API | FR-15 | `GET /quality` with good and bad queries, POST | 200 / 400 / 404 / 405; damaged database → 500 |
+| AC-22 Reproducibility | NFR-1 | quality rows in 5 orders + a duplicate | 5 identical reports |
 
 ## Stage 4. Compare Two Architecture Options
 
@@ -122,6 +135,8 @@
 
 **When A would be better:** if old records were deleted, if the database grew too large to read per report, or if a real-time alarm were required.
 
+**Extension to data quality (ADR-001 addendum).** After the preliminary review the module grew from gap accounting to data quality analysis. Option B takes this without new risk: the receive time and the values are already in the database, the reader takes them in the same read-only snapshot, and a new pure function builds freshness, plausibility and the verdict on top of the gap report. Option A would now need to keep the last value, the reference value and the run length of every parameter in a second state file.
+
 ## Stage 5. Architecture Diagram and Threat Model
 
 | Requirement of the assignment | Our project | Where | |
@@ -130,12 +145,12 @@
 | Components and responsibilities | each box states what it does | Fig. 1 | ✓ |
 | Direction of data flows | arrows labelled with the data | Fig. 1 | ✓ |
 | Trust boundaries | TB1: channel → receiver (raw bytes). TB2: operator network → report (queries) | Fig. 1 | ✓ |
-| For each threat: component, consequence, control, how the control is verified | T1–T8 | `docs/threat_model.md`; table below | ✓ |
+| For each threat: component, consequence, control, how the control is verified | T1–T11 | `docs/threat_model.md`; table below | ✓ |
 | Control to evaluate in PA5 | T1: only authenticated identifiers enter gap accounting | threat model | ✓ |
 
 <figure class="figschem">
 <img src="../img/fig_schematic.svg" alt="Architecture">
-<figcaption>Fig. 1. Architecture of C7 Gap Accounting within the receiver. Detailed version: <code>docs/img/fig_architecture.svg</code>.</figcaption>
+<figcaption>Fig. 1. Architecture of C7 Data Quality Analysis within the receiver. Detailed version: <code>docs/img/fig_architecture.svg</code>.</figcaption>
 </figure>
 
 | Threat | Component | Consequence | Control | How the control is verified |
@@ -148,6 +163,9 @@
 | T6 Old frames replayed to “fill” gaps | Receiver, 2. Analyze | loss hidden | window rejects TOO_OLD; gap stays LOST | injected replay; AC-07 |
 | T7 Report read by anyone on the network | Report server | plant and channel weaknesses revealed | binds to localhost by default | server address check |
 | T8 Wrong W | 3. Report → 2. Analyze | wrong PENDING/LOST | W set explicitly and printed in every report | report shows the receiver's W |
+| T9 Wrong limits table | 2. Analyze (quality) | real faults hidden or false alarms | limits validated and printed in every report | report shows the limits used |
+| T10 Sender writes fresh-looking times | 2. Analyze (freshness) | a silent source looks alive | only the receiver's own receive time is used | sender time in the data is ignored |
+| T11 Flood of bad values | 2. Analyze, 3. Report | huge response | at most `max_findings` findings, exact total | 2 000 bad values → 10 listed |
 
 ## Stage 6. Verification Method
 
@@ -165,13 +183,18 @@
 | FR-2 (pending vs lost) | AC-03 (boundary `H − W`), AC-05 | fixed input, exact output |
 | FR-5, FR-6, FR-7, FR-8 | AC-06, AC-07, AC-08, AC-09 | boundary inputs |
 | FR-9, FR-10 | AC-11, AC-10 (duplicates), AC-12 | invalid inputs, duplicate rows, HTTP status codes |
-| NFR-1 | AC-10 | same data in 5 orders → identical JSON |
-| NFR-2, NFR-3 | AC-08, AC-09, AC-13 | measured time, output size |
+| FR-11…FR-13 | AC-15, AC-16, AC-17, AC-18 | fixed input, exact findings |
+| FR-14 | AC-19 | each verdict level and reason |
+| FR-15 | AC-21 | HTTP status codes, CLI |
+| NFR-1 | AC-10, AC-22 | same data in 5 orders → identical JSON |
+| NFR-2, NFR-3 | AC-08, AC-09, AC-13, AC-20 | measured time, output size |
 | NFR-4 | AC-14 | PA1 tests, export hash, database hash |
-| Whole module | AC-13 | ground truth: compare with the sender's send log |
-| Threat controls | T1–T8 | one check per control (Stage 5) |
+| Whole module | AC-13, AC-20 | ground truth: send log; faults injected by the demo |
+| Threat controls | T1–T11 | one check per control (Stage 5) |
 
 **Ground truth (AC-13).** The channel simulator is seeded, so the sender's log says exactly which records were sent. For every source and epoch, *sent − stored* (up to H) must equal *LOST ∪ PENDING* in the report, number by number. This is the strongest check because it does not depend on how the module itself computes gaps.
+
+**Ground truth for quality (AC-20).** The demo can inject faults: a value far out of range (`--spike`), a frozen sensor (`--stuck`) and a source that stops sending (`--stop`). They are listed in the run log. The quality report must find exactly the injected faults that reached the database (the channel may lose some of them), and nothing on the clean demo.
 
 ## References
 

@@ -1,4 +1,4 @@
-# PA2 — Specification-Driven Development of C7 “Gap Accounting”
+# PA2 — Specification-Driven Development of C7 “Data Quality Analysis” (gap accounting first)
 
 Practical Assignment 2 (AI-Assisted Software Development, weeks 3–4). Student: Aibar Ibragimov, SSE-2601M.
 Continues the PA1 project *Duplicate Detection and Authenticity Verification of Telemetry at the Receiving Side
@@ -7,6 +7,10 @@ of a One-Way Channel*. `pa2/` starts as a copy of the final PA1 code (`week2/`, 
 **Module C7** reports, per source and epoch, which sequence numbers never reached the receiver, whether each gap is
 still *pending* (the replay window can still accept the frame) or *lost*, and the loss ratio. PA1 showed only counts:
 3 000 frames sent, 2 720 stored, and no way to see which 280 were missing.
+
+**Version 1.1 (28.12, after the preliminary review):** gap accounting stays the first part (completeness) and C7 adds
+freshness (a source that went silent, by receiver time), plausibility of values (out of range, sudden step, frozen
+sensor, unusable payload) and a verdict per source (GOOD / DEGRADED / POOR with reasons): FR-11…FR-15, AC-15…AC-22.
 
 ## Materials
 
@@ -17,7 +21,7 @@ still *pending* (the replay window can still accept the frame) or *lost*, and th
 | Prototype observation | [`results/observation.txt`](results/observation.txt) (`results/observation.py`) |
 | Draft specification (before AI review) | [`docs/spec_draft_v0.md`](docs/spec_draft_v0.md) |
 | AI-assisted clarification: prompt, verbatim answer, decisions | [`ai_logs/pa2/`](ai_logs/pa2/) |
-| Specification, acceptance criteria AC-01…AC-14 | [`docs/specification.md`](docs/specification.md) |
+| Specification, acceptance criteria AC-01…AC-22 | [`docs/specification.md`](docs/specification.md) |
 | ADR | [`docs/adr/ADR-001-gap-accounting-architecture.md`](docs/adr/ADR-001-gap-accounting-architecture.md) |
 | Architecture diagram + diagram-to-code mapping | [`docs/img/fig_architecture.svg`](docs/img/fig_architecture.svg), [`docs/architecture.md`](docs/architecture.md) |
 | Threat model (T1–T8; T1 is used in PA5) | [`docs/threat_model.md`](docs/threat_model.md) |
@@ -34,8 +38,9 @@ still *pending* (the replay window can still accept the frame) or *lost*, and th
 |---|---|
 | C7a GapReader (read-only snapshot) | `src/owtel/gap_reader.py` |
 | C7b GapAnalyzer (pure function) | `src/owtel/gap_analyzer.py` |
-| C7c `GET /gaps` route | `src/owtel/api.py` (`_gaps`) |
-| Command line `python -m owtel.gap_report` | `src/owtel/gap_report.py` |
+| C7d QualityAnalyzer (pure function, v1.1) | `src/owtel/quality_analyzer.py`, reader `gap_reader.read_quality_snapshot()` |
+| C7c `GET /gaps` and `GET /quality` routes | `src/owtel/api.py` (`_gaps`) |
+| Command line `python -m owtel.gap_report`, `python -m owtel.quality_report` | `src/owtel/gap_report.py`, `src/owtel/quality_report.py` |
 | Demo options `--restart`, `--gaps` | `src/owtel/run_demo.py` |
 | Acceptance and threat-control tests | `tests/pa2/test_gap_analyzer.py`, `tests/pa2/test_gap_system.py`, `tests/pa2/test_gap_cli.py` |
 
@@ -49,15 +54,17 @@ instead of the `export` line.
 cd pa2
 python -m venv .venv && . .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements-lock.txt               # or requirements.txt (minimum versions)
-python -m pytest -q                                   # 265 passed (193 PA1 + 72 PA2)
+python -m pytest -q                                   # 304 passed (193 PA1 + 111 PA2)
 python -m pytest -q tests/pa2 -v                      # PA2 checks only
-python results/verify_ac.py                           # AC-01..AC-14 table -> results/ac_results.md (14/14 PASS)
+python results/verify_ac.py                           # AC-01..AC-22 table -> results/ac_results.md (22/22 PASS)
 python results/observation.py                         # Stage 1 observation -> results/observation.txt
 export PYTHONPATH=src
 python -m owtel.run_demo --seed 42 --n 1500 --db runs/demo.db --gaps
 python -m owtel.run_demo --seed 42 --n 1500 --db runs/restart.db --restart BOILER-01:750 --gaps
 python -m owtel.gap_report --input examples/ac05_epoch_change.json     # module on prepared data
 python -m owtel.gap_report --db runs/demo.db --source BOILER-01 --max-gaps 5
+python -m owtel.quality_report --input examples/ac16a_step_reference.json   # quality on prepared data
+python -m owtel.run_demo --seed 42 --n 1500 --db runs/faulty.db --spike BOILER-01:500 --stuck TURBINE-01:900 --stop BOILER-01:1300 --quality
 ```
 
 Gap report over HTTP (read-only API, 127.0.0.1; `gap_window` must equal the receiver's replay window, 64 in `run_demo`):

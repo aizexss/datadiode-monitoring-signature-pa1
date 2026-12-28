@@ -68,7 +68,11 @@ def test_not_a_database_is_a_usage_error(tmp_path, capsys):
     assert "cannot read input" in capsys.readouterr().err
 
 
-@pytest.mark.parametrize("name", sorted(p.name for p in EX.glob("ac*.json")))
+GAP_EXAMPLES = sorted(p.name for p in EX.glob("ac*.json")
+                      if "records" in json.loads(p.read_text(encoding="utf-8")))
+
+
+@pytest.mark.parametrize("name", GAP_EXAMPLES)
 def test_every_example_runs(capsys, name):
     code, _, _ = run(capsys, "--input", str(EX / name))
     assert code == (1 if name.startswith("ac11") else 0)

@@ -24,3 +24,17 @@ Run from `pa2/` with `PYTHONPATH=src`; every file is also run by `tests/pa2/test
 python -m owtel.gap_report --input examples/ac05_epoch_change.json
 python -m owtel.gap_report --input examples/ac09_many_gaps.json --max-gaps 100
 ```
+
+## Data quality inputs (v1.1): `python -m owtel.quality_report --input <file>`
+
+Format: `{"samples": [[source, epoch, seq, received_at, payload], ...], "now": …, "stale_after": …}`
+(payload is a JSON object; `now` and `stale_after` optional). Regenerate with `python examples/make_quality_examples.py`.
+
+| File | Criterion | Expected |
+|---|---|---|
+| `ac15_out_of_range.json` | AC-15 | `OUT_OF_RANGE` seq 2, `UNPARSEABLE` seq 4, 1 unchecked |
+| `ac16a_step_reference.json` | AC-16 (a) | `OUT_OF_RANGE` seq 2, `STEP` seq 4 |
+| `ac16b_step_boundary.json` | AC-16 (b) | no finding (change = max_step) |
+| `ac17a_stuck.json` | AC-17 (a) | one `STUCK` run seq 1…7, count 6 |
+| `ac17b_not_stuck.json` | AC-17 (b) | no finding (5 equal values) |
+| `ac18_freshness.json` | AC-18 | BOILER-01 silence 150 stale; TURBINE-01 silence 100 not stale |

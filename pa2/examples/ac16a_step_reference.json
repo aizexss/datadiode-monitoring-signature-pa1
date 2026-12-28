@@ -1,0 +1,65 @@
+{
+ "_doc": "AC-16 (a): 600 is OUT_OF_RANGE and is not the step reference, so 542 is not a STEP; 569 is a STEP (27 > 26)",
+ "samples": [
+  [
+   "BOILER-01",
+   1,
+   0,
+   0,
+   {
+    "component": "BOILER-01",
+    "parameter": "steam_temperature",
+    "value": 540,
+    "unit": "C"
+   }
+  ],
+  [
+   "BOILER-01",
+   1,
+   1,
+   1,
+   {
+    "component": "BOILER-01",
+    "parameter": "steam_temperature",
+    "value": 541,
+    "unit": "C"
+   }
+  ],
+  [
+   "BOILER-01",
+   1,
+   2,
+   2,
+   {
+    "component": "BOILER-01",
+    "parameter": "steam_temperature",
+    "value": 600,
+    "unit": "C"
+   }
+  ],
+  [
+   "BOILER-01",
+   1,
+   3,
+   3,
+   {
+    "component": "BOILER-01",
+    "parameter": "steam_temperature",
+    "value": 542,
+    "unit": "C"
+   }
+  ],
+  [
+   "BOILER-01",
+   1,
+   4,
+   4,
+   {
+    "component": "BOILER-01",
+    "parameter": "steam_temperature",
+    "value": 569,
+    "unit": "C"
+   }
+  ]
+ ]
+}

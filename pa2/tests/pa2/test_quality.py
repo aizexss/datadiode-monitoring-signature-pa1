@@ -1,0 +1,285 @@
+"""PA2 v1.1 data quality (C7d): AC-15..AC-22 and threats T9..T11."""
+import json
+import random
+import sqlite3
+import time
+from pathlib import Path
+
+import pytest
+
+from owtel import run_demo as demo
+from owtel.api import route
+from owtel.gap_analyzer import GapInputError
+from owtel.gap_reader import read_quality_snapshot
+from owtel.quality_analyzer import (DEFAULT_LIMITS, DEGRADED, GOOD, OUT_OF_RANGE, POOR, STEP,
+                                    STUCK, UNPARSEABLE, analyze_quality)
+from owtel.quality_report import main as quality_main
+from owtel.store import Store
+
+EX = Path(__file__).resolve().parents[2] / "examples"
+QUALITY_EXAMPLES = sorted(p.name for p in EX.glob("ac*.json")
+                          if "samples" in json.loads(p.read_text(encoding="utf-8")))
+
+
+def payload(parameter, value, source="S"):
+    return json.dumps({"component": source, "parameter": parameter, "value": value}).encode()
+
+
+def steam(values, source="S", epoch=1, start=0):
+    """Samples with seq = received_at = position."""
+    return [(source, epoch, start + i, start + i, payload("steam_temperature", v, source))
+            for i, v in enumerate(values)]
+
+
+def findings(report, source="S"):
+    return [(f["kind"], f["seq"], f["last_seq"], f["count"])
+            for f in report["sources"][source]["plausibility"]["findings"]]
+
+
+def from_example(capsys, name):
+    code = quality_main(["--input", str(EX / name)])
+    out = capsys.readouterr().out
+    assert code == 0
+    return json.loads(out)
+
+
+# ---------------------------------------------------------------- AC-15 .. AC-18 (unit)
+
+def test_ac15_out_of_range_unparseable_unchecked(capsys):
+    rep = from_example(capsys, "ac15_out_of_range.json")
+    src = rep["sources"]["BOILER-01"]["plausibility"]
+    assert findings(rep, "BOILER-01") == [(OUT_OF_RANGE, 2, 2, 1), (UNPARSEABLE, 4, 4, 1)]
+    assert src["unchecked"] == 1 and src["checked"] == 4 and src["records"] == 6
+
+
+@pytest.mark.parametrize("text", [b"[1, 2]", b'{"parameter": "steam_temperature"}',
+                                  b'{"parameter": "steam_temperature", "value": true}',
+                                  b'{"parameter": "steam_temperature", "value": NaN}',
+                                  b'{"parameter": "steam_temperature", "value": "540"}',
+                                  b"\xff\xfe", b'{"parameter": 5, "value": 1}'])
+def test_ac15_unusable_payloads_are_unparseable(text):
+    rep = analyze_quality([("S", 1, 0, 0, text)])
+    assert findings(rep) == [(UNPARSEABLE, 0, 0, 1)]
+
+
+def test_ac16_step_uses_last_in_range_value(capsys):
+    rep = from_example(capsys, "ac16a_step_reference.json")
+    assert findings(rep, "BOILER-01") == [(OUT_OF_RANGE, 2, 2, 1), (STEP, 4, 4, 1)]
+    rep = from_example(capsys, "ac16b_step_boundary.json")
+    assert findings(rep, "BOILER-01") == []
+
+
+def test_ac16_step_does_not_cross_epochs():
+    rep = analyze_quality(steam([540], epoch=1) + steam([569], epoch=2, start=0))
+    assert findings(rep) == []
+
+
+def test_ac17_stuck_run(capsys):
+    rep = from_example(capsys, "ac17a_stuck.json")
+    assert findings(rep, "BOILER-01") == [(STUCK, 1, 7, 6)]
+    rep = from_example(capsys, "ac17b_not_stuck.json")
+    assert findings(rep, "BOILER-01") == []
+
+
+def test_ac18_freshness(capsys):
+    rep = from_example(capsys, "ac18_freshness.json")
+    b, t = rep["sources"]["BOILER-01"]["freshness"], rep["sources"]["TURBINE-01"]["freshness"]
+    assert (b["silence"], b["stale"]) == (150, True)
+    assert (t["silence"], t["stale"]) == (100, False)          # boundary: > stale_after only
+    assert rep["now"] == 250 and rep["stale_after"] == 100
+
+
+def test_ac18_now_defaults_to_latest_receive_time():
+    rep = analyze_quality(steam([540, 541]) + [("T", 1, 0, 500, payload("shaft_speed", 3000, "T"))])
+    assert rep["now"] == 500 and rep["sources"]["S"]["freshness"]["silence"] == 499
+
+
+# ---------------------------------------------------------------- AC-19 verdict
+
+def lossy(n_lost, n=100):
+    """Seq 0..n-1 of one source with the first n_lost missing (all LOST while n_lost <= n - 64)."""
+    return steam([540 + (i % 7) / 10 for i in range(n)])[n_lost:]
+
+
+def verdict(rep, source="S"):
+    v = rep["sources"][source]
+    return v["verdict"], [r["code"] for r in v["reasons"]]
+
+
+def test_ac19_verdict_levels():
+    assert verdict(analyze_quality(steam([540 + i / 10 for i in range(20)]))) == (GOOD, [])
+    assert verdict(analyze_quality(lossy(5))) == (DEGRADED, ["LOSS"])       # 5/100 > 0.01
+    assert verdict(analyze_quality(lossy(30))) == (POOR, ["LOSS_HIGH"])     # 30/100 > 0.2
+    stale = steam([540 + i / 10 for i in range(20)]) + \
+        [("T", 1, 0, 300, payload("shaft_speed", 3000, "T"))]
+    assert verdict(analyze_quality(stale)) == (POOR, ["STALE"])
+    one_bad = steam([540 + (i % 7) / 10 for i in range(200)])
+    one_bad[50] = ("S", 1, 50, 50, payload("steam_temperature", 900))      # 1/200 = 0.005
+    assert verdict(analyze_quality(one_bad)) == (DEGRADED, ["IMPLAUSIBLE"])
+    one_bad[60] = ("S", 1, 60, 60, payload("steam_temperature", 900))
+    one_bad[70] = ("S", 1, 70, 70, payload("steam_temperature", 900))      # 3/200 > 0.01
+    assert verdict(analyze_quality(one_bad)) == (POOR, ["IMPLAUSIBLE_HIGH"])
+    gap_epoch = steam([540, 540.1], epoch=1) + steam([540.2, 540.3], epoch=3)
+    assert verdict(analyze_quality(gap_epoch)) == (DEGRADED, ["MISSING_EPOCHS"])
+
+
+# ---------------------------------------------------------------- AC-20 ground truth (system)
+
+@pytest.fixture(scope="module")
+def faulty(tmp_path_factory):
+    d = tmp_path_factory.mktemp("quality")
+    plain = demo.run_demo(42, 1500, d / "plain.db", d)
+    faults = {"spike": {"BOILER-01": 500}, "stuck": {"TURBINE-01": 900},
+              "stop": {"BOILER-01": 1300}}
+    bad = demo.run_demo(42, 1500, d / "faulty.db", d, faults=faults)
+    return {"plain": plain, "faulty": bad}
+
+
+def stored_ids(db):
+    conn = sqlite3.connect(db)
+    try:
+        return {(s, e, q + 2 ** 63) for s, e, q in conn.execute("SELECT source, epoch, seq FROM records")}
+    finally:
+        conn.close()
+
+
+def test_ac20_no_false_findings_on_clean_demo(faulty):
+    snap = read_quality_snapshot(faulty["plain"].db_path)
+    t0 = time.perf_counter()
+    rep = analyze_quality(snap.samples, snap.too_old)
+    assert time.perf_counter() - t0 < 1.0                               # NFR-2
+    for src, v in rep["sources"].items():
+        assert v["plausibility"]["findings_total"] == 0, src
+        assert v["freshness"]["stale"] is False
+        assert v["verdict"] == DEGRADED and [r["code"] for r in v["reasons"]] == ["LOSS"]
+
+
+def test_ac20_injected_faults_are_found_exactly(faulty):
+    run = faulty["faulty"]
+    injected = run.log["faults"]["injected"]
+    stored = stored_ids(run.db_path)
+    snap = read_quality_snapshot(run.db_path)
+    rep = analyze_quality(snap.samples, snap.too_old)
+    # expected findings from the run log: injected faults that reached the database
+    spike = [(x["source"], x["epoch"], x["seq"]) for x in injected if x["kind"] == "spike"]
+    stuck = sorted(x["seq"] for x in injected if x["kind"] == "stuck"
+                   and ("TURBINE-01", x["epoch"], x["seq"]) in stored)
+    expected = {"BOILER-01": [(OUT_OF_RANGE, s[2], s[2], 1) for s in spike if s in stored],
+                "TURBINE-01": [(STUCK, stuck[0], stuck[-1], len(stuck))]}
+    assert len(stuck) >= rep["stuck_count"]
+    for src in expected:
+        assert findings(rep, src) == expected[src]
+    assert rep["sources"]["BOILER-01"]["freshness"]["stale"] is True
+    assert rep["sources"]["TURBINE-01"]["freshness"]["stale"] is False
+    assert rep["sources"]["BOILER-01"]["verdict"] == POOR
+    assert rep["sources"]["TURBINE-01"]["verdict"] == DEGRADED
+
+
+def test_ac20_default_demo_unchanged(faulty):
+    """NFR-4: without fault options the demo is byte-for-byte the PA1 run."""
+    assert faulty["plain"].log["export_sha256"] == \
+        "19b35d6b5d26635ab959977b6822c9815da4466d53c71ba243552494647665f6"
+    assert "faults" not in faulty["plain"].log
+
+
+# ---------------------------------------------------------------- AC-21 API and CLI
+
+def call(store, path, method="GET"):
+    return route(store, method, path, gap_window=64)
+
+
+def test_ac21_quality_api(faulty, tmp_path):
+    with Store(str(faulty["faulty"].db_path), "api") as st:
+        status, body = call(st, "/quality")
+        assert status == 200 and set(body["sources"]) == {"BOILER-01", "TURBINE-01"}
+        status, body = call(st, "/quality?source=TURBINE-01")
+        assert status == 200 and list(body["sources"]) == ["TURBINE-01"]
+        assert call(st, "/quality?source=NOPE")[0] == 404
+        for q in ("max_findings=0", "max_findings=abc", "max_findings=1001",
+                  "max_findings=1&max_findings=2"):
+            assert call(st, "/quality?" + q)[0] == 400, q
+        assert call(st, "/quality", "POST")[0] == 405
+        status, body = call(st, "/quality?max_findings=1")
+        assert status == 200 and body["max_findings"] == 1 and body["window"] == 64
+    with Store(":memory:", "mem") as st:
+        assert call(st, "/quality")[0] == 503
+    db = tmp_path / "tampered.db"
+    with Store(str(db), "x"):
+        pass
+    conn = sqlite3.connect(db)
+    conn.execute("INSERT INTO records (source, epoch, seq, payload, payload_sha256, received_at,"
+                 " run_id) VALUES ('S', 1, 0, x'00', 'h', -5, 'x')")
+    conn.commit()
+    conn.close()
+    with Store(str(db), "x") as st:
+        status, body = call(st, "/quality")
+    assert status == 500 and body["error"] == "invalid stored record"
+
+
+@pytest.mark.parametrize("name", QUALITY_EXAMPLES)
+def test_ac21_every_quality_example_runs(capsys, name):
+    assert quality_main(["--input", str(EX / name)]) == 0
+
+
+def test_ac21_cli_errors(capsys, faulty):
+    assert quality_main(["--db", str(faulty["plain"].db_path), "--source", "NOPE"]) == 3
+    with pytest.raises(SystemExit) as exc:
+        quality_main(["--input", str(EX / "ac15_out_of_range.json"), "--stale-after", "0"])
+    assert exc.value.code == 2
+
+
+# ---------------------------------------------------------------- AC-22 reproducibility
+
+def test_ac22_same_snapshot_same_report():
+    rows = steam([540, 541, 600, 542, 569]) + steam([545.5] * 7, start=5) + \
+        [("T", 2, 3, 40, payload("shaft_speed", 3001, "T"))]
+    ref = json.dumps(analyze_quality(rows), sort_keys=True)
+    rng = random.Random(7)
+    for _ in range(5):
+        shuffled = rows[:] + [rows[3]]
+        rng.shuffle(shuffled)
+        assert json.dumps(analyze_quality(shuffled), sort_keys=True) == ref
+
+
+# ---------------------------------------------------------------- threats T9..T11, validation
+
+def test_t9_limits_and_thresholds_are_echoed():
+    """T9: a wrong limits table would hide or invent findings, so the report shows what it used."""
+    rep = analyze_quality(steam([540]))
+    assert rep["limits"]["steam_temperature"] == list(DEFAULT_LIMITS["steam_temperature"])
+    assert rep["thresholds"] == {"degraded_loss": 0.01, "poor_loss": 0.2, "poor_violation": 0.01}
+    with pytest.raises(ValueError):
+        analyze_quality(steam([540]), limits={"steam_temperature": (570, 510, 26)})
+
+
+def test_t10_freshness_ignores_sender_timestamps():
+    """T10: a sender cannot look fresh by writing a new timestamp into its data."""
+    rows = [("S", 1, i, i, json.dumps({"parameter": "steam_temperature", "value": 540,
+                                       "ts": 10 ** 12}).encode()) for i in range(3)]
+    rows.append(("T", 1, 0, 1000, payload("shaft_speed", 3000, "T")))
+    assert analyze_quality(rows)["sources"]["S"]["freshness"]["stale"] is True
+
+
+def test_t11_findings_are_bounded():
+    """T11: many implausible values do not make the report unbounded."""
+    rows = steam([900] * 2000)
+    rep = analyze_quality(rows, max_findings=10)
+    p = rep["sources"]["S"]["plausibility"]
+    assert len(p["findings"]) == 10
+    assert p["findings_total"] == 2001             # 2 000 OUT_OF_RANGE + one STUCK run
+    assert p["findings_truncated"] is True
+
+
+@pytest.mark.parametrize("row", [("S", 1, 0, -1, b"{}"), ("S", 1, 0, True, b"{}"),
+                                 ("S", 1, 0, "5", b"{}"), ("S", 1, 0, 5)])
+def test_invalid_rows_fail_closed(row):
+    with pytest.raises(GapInputError):
+        analyze_quality([row])
+
+
+@pytest.mark.parametrize("kw", [{"stale_after": 0}, {"stuck_count": 1}, {"max_findings": 0},
+                                {"now": -1}, {"degraded_loss": 0.5, "poor_loss": 0.1},
+                                {"poor_violation": 2}])
+def test_invalid_parameters(kw):
+    with pytest.raises(ValueError):
+        analyze_quality(steam([540]), **kw)

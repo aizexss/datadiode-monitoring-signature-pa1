@@ -1,8 +1,10 @@
-# PA2 — Specification of the research module C7 “Gap Accounting”
+# PA2 — Specification of the research module C7 “Data Quality Analysis” (gap accounting first)
 
 Project: *Duplicate Detection and Authenticity Verification of Telemetry at the Receiving Side of a
-One-Way Channel* (PA1). Module added in PA2: **C7 Gap Accounting**, a loss report for the
-receiving side. Version 1.0 (clarified). The draft before clarification is kept unchanged in
+One-Way Channel* (PA1). Module added in PA2: **C7 Data Quality Analysis** for the receiving side.
+Its first part is **gap accounting** (completeness, FR-1…FR-10, version 1.0); version 1.1 adds
+freshness, plausibility of values and a verdict per source (FR-11…FR-15), after the preliminary
+review of 28 December 2026 (see §8). Version 1.1. The draft before clarification is kept unchanged in
 [`spec_draft_v0.md`](spec_draft_v0.md); the AI review is in
 [`../ai_logs/pa2/`](../ai_logs/pa2/).
 
@@ -32,6 +34,13 @@ no longer be accepted), and the loss ratio.
 
 **Output**: a JSON object (`GET /gaps`, `GET /gaps?source=<id>`), see FR-8.
 
+**Version 1.1, data quality report** (`GET /quality`, `python -m owtel.quality_report`). Additional
+inputs from the same read-only snapshot: the receive time `received_at` and the payload of every
+stored record (JSON `{"component", "parameter", "value", "unit"}`); parameters `now` (default: the
+latest `received_at` in the snapshot), `stale_after` (default 100), `stuck_count` (default 6),
+`max_findings` (default 100), the limits table (FR-13) and the verdict thresholds (FR-14). Output:
+per source `completeness`, `freshness`, `plausibility`, `verdict`, `reasons` (FR-11).
+
 ## 3. Functional requirements (clarified)
 
 Notation: for a source and epoch, `H` = highest stored seq; *missing* = a seq in `[0, H]` that has
@@ -49,15 +58,20 @@ no stored record.
 | FR-8 | Report format: `{"window": W, "max_gaps", "jump_alert", "sources": {<source>: {"lost", "pending", "expected", "loss_ratio", "missing_epochs", "missing_epochs_total", "missing_epochs_truncated", "epochs": [{"epoch", "highest_seq", "received", "expected", "lost", "pending", "loss_ratio", "too_old_arrivals", "tail_unknown", "gaps": [{"first", "last", "count", "state", "suspicious"}], "gaps_total", "gaps_truncated"}]}}}`. At most `max_gaps` ranges are listed per epoch (lowest first); `gaps_total` and all counts are always exact; `gaps_truncated` is `true` when ranges were omitted. |
 | FR-9 | Invalid stored data (source not a non-empty string of at most 255 UTF-8 bytes; epoch not an integer in `[0, 2^32)`; seq not an integer in `[0, 2^64)`) makes C7 raise `GapInputError` naming the faulty row; no partial report is produced. `W < 1`, `max_gaps < 1` or `jump_alert < 1` raise `ValueError`. Duplicate rows are counted once. |
 | FR-10 | API: `GET /gaps` returns 200 and the report for all sources; `GET /gaps?source=X` returns only X, 404 if X has no stored record; `max_gaps` query value must be an integer 1…1000, otherwise 400; other methods give 405; a `GapInputError` gives 500 with `{"error": "invalid stored record", ...}`; a store without a database file gives 503. W is the value configured for the server (`make_server(..., gap_window=W)`), else the store's replay window, else 64, and is echoed in the report. |
+| FR-11 | Data quality report: for every source with at least one stored record, four parts: `completeness` (lost, pending, expected, loss_ratio, missing_epochs_total from FR-1…FR-9, unchanged, plus `suspicious_gaps`), `freshness` (FR-12), `plausibility` (FR-13) and `verdict` with `reasons` (FR-14). Every parameter that affects the result is echoed (`window`, `max_gaps`, `jump_alert`, `now`, `stale_after`, `stuck_count`, `max_findings`, `limits`, `thresholds`). |
+| FR-12 | Freshness uses the **receiver's** time `received_at`, never a time written by the sender. `silence = now − last received_at of the source`; the source is `stale` when `silence > stale_after`. In the demo one unit of `received_at` is one received frame. |
+| FR-13 | Plausibility, per source, epoch and parameter, in seq order, with a limits table `(min, max, max_step)` per parameter (defaults for the six simulated signals in `quality_analyzer.DEFAULT_LIMITS`): (a) `OUT_OF_RANGE` if `value < min` or `value > max`; (b) `STEP` if `|value − reference| > max_step`, where the reference is the last **in-range** value of the same parameter in the same epoch; (c) `STUCK` for a run of at least `stuck_count` equal consecutive stored values (one finding per run, with first and last seq and the count); (d) `UNPARSEABLE` if the payload is not a JSON object with a non-empty string `parameter` and a finite number `value`. A parameter without limits is counted as `unchecked`. Findings are sorted by (epoch, seq, kind); at most `max_findings` are listed, with `findings_total` and `findings_truncated`. |
+| FR-14 | Verdict per source with reasons: **POOR** if stale, or `loss_ratio > poor_loss` (0.2), or the share of flagged values `> poor_violation` (0.01); otherwise **DEGRADED** if `loss_ratio > degraded_loss` (0.01), or any flagged value, or a missing epoch, or a suspicious gap; otherwise **GOOD**. |
+| FR-15 | API `GET /quality[?source=X&max_findings=N]` and CLI `python -m owtel.quality_report`: the same rules as FR-10 (200, 404 unknown source, 400 when `max_findings` is not an integer 1…1000 or is repeated, 405 other methods, 500 invalid stored record, 503 no database file); W as in FR-10. |
 
 ## 4. Non-functional requirements (clarified)
 
 | ID | Requirement |
 |---|---|
-| NFR-1 Reproducibility | For the same database snapshot and parameters the report is byte-identical (JSON with sorted keys, no timestamps), regardless of the order of input rows. |
-| NFR-2 Performance | On the demo database (3 000 records) the report is produced in under 1 s; a single range of 2^64 − 2 values is processed in under 1 s (ranges are computed arithmetically, never enumerated). |
-| NFR-3 Bounded output | The report lists at most `max_gaps` ranges per epoch, whatever the number of gaps. |
-| NFR-4 PA1 unchanged | C7 only reads. No change to the receiver's tables, verdicts or export: all 193 PA1 tests pass and the seed 42 / n 1500 demo keeps export SHA-256 `19b35d6b…665f6`; computing a report does not change the database file. |
+| NFR-1 Reproducibility | For the same database snapshot and parameters the gap report and the quality report are byte-identical (JSON with sorted keys, no timestamps), regardless of the order of input rows. |
+| NFR-2 Performance | On the demo database (3 000 records) the gap report and the quality report are each produced in under 1 s; a single range of 2^64 − 2 values is processed in under 1 s (ranges are computed arithmetically, never enumerated). |
+| NFR-3 Bounded output | The report lists at most `max_gaps` ranges per epoch and at most `max_findings` findings per source, whatever the number of gaps or findings. |
+| NFR-4 PA1 unchanged | C7 only reads. No change to the receiver's tables, verdicts or export: all 193 PA1 tests pass and the seed 42 / n 1500 demo keeps export SHA-256 `19b35d6b…665f6`; computing a report does not change the database file. Version 1.1 adds no table or column; the demo fault options are off by default. |
 
 ## 5. Example of AI-assisted clarification (Stage 2)
 
@@ -93,6 +107,14 @@ Unless stated otherwise: one source `S`, epoch 1, `W = 64`, `max_gaps = 100`, `j
 | AC-12 API | FR-10 | demo database; requests `GET /gaps`, `GET /gaps?source=BOILER-01`, `GET /gaps?source=NOPE`, `GET /gaps?max_gaps=0`, `?max_gaps=abc`, `?max_gaps=1001`, `POST /gaps`; `GET /gaps` on a database with a tampered row | 200 (both sources); 200 (only BOILER-01); 404; 400; 400; 400; 405; 500 |
 | AC-13 Ground truth | FR-1, FR-2, NFR-2 | demo seed 42, n 1500, compared with the sender's send log | for each source and epoch: the set of reported missing seq (LOST ∪ PENDING) equals (sent ids − stored ids) with seq ≤ H; also for the restart scenario (BOILER-01 restarts before its record 750, i.e. after 750 records of epoch 1); the report on the demo database takes < 1 s |
 | AC-14 PA1 unchanged | NFR-4 | PA1 test suite; demo seed 42 n 1500; database file before and after a report | 193 PA1 tests pass; export SHA-256 `19b35d6b5d26635ab959977b6822c9815da4466d53c71ba243552494647665f6`; SHA-256 of the database file unchanged |
+| AC-15 Out of range, unparseable | FR-13 (a), (d) | BOILER-01 `steam_temperature` 540, 541, 600, 542; seq 4 payload `not json`; seq 5 parameter `unknown_param` (`examples/ac15_out_of_range.json`); and payloads `[1,2]`, no value, `true`, `NaN`, `"540"`, invalid UTF-8 | `OUT_OF_RANGE` seq 2, `UNPARSEABLE` seq 4; checked 4, unchecked 1; each listed payload gives `UNPARSEABLE` |
+| AC-16 Step | FR-13 (b) | (a) 540, 541, 600, 542, 569; (b) 540, 566 (change = max_step 26); (c) 540 in epoch 1, 569 in epoch 2 | (a) `OUT_OF_RANGE` seq 2, `STEP` seq 4 only (542 is compared with 541, not with 600); (b) no finding; (c) no finding |
+| AC-17 Stuck | FR-13 (c) | (a) 545.5 at seq 1…7 with seq 4 not stored (6 stored equal values); (b) 5 equal values | (a) one `STUCK` finding seq 1…7, count 6; (b) no finding |
+| AC-18 Freshness | FR-12 | now 250, stale_after 100; BOILER-01 last at 100, TURBINE-01 last at 150; and `now` not given | BOILER-01 silence 150, stale; TURBINE-01 silence 100, not stale (boundary); without `now` it is the latest `received_at` |
+| AC-19 Verdict | FR-14 | (a) clean; (b) seq 0…99 with 0…4 missing (5 of 100 LOST); (c) 0…29 missing (30 of 100 LOST); (d) stale; (e) 1 of 200 values out of range; (f) 3 of 200; (g) a missing epoch | (a) GOOD; (b) DEGRADED [LOSS]; (c) POOR [LOSS_HIGH]; (d) POOR [STALE]; (e) DEGRADED [IMPLAUSIBLE]; (f) POOR [IMPLAUSIBLE_HIGH]; (g) DEGRADED [MISSING_EPOCHS] |
+| AC-20 Ground truth (quality) | FR-12, FR-13, FR-14, NFR-2, NFR-4 | demo seed 42, n 1500: (a) without faults; (b) `--spike BOILER-01:500 --stuck TURBINE-01:900 --stop BOILER-01:1300`, compared with the faults listed in the run log | (a) no finding, no source stale, both DEGRADED [LOSS] (the channel loses about 9 %), report < 1 s, export SHA-256 as AC-14; (b) findings are exactly the injected faults that reached the database: one `OUT_OF_RANGE` at the spike's seq (BOILER-01) and one `STUCK` run covering exactly the stored stuck samples (TURBINE-01); BOILER-01 stale and POOR, TURBINE-01 not stale, DEGRADED |
+| AC-21 Quality API and CLI | FR-15 | database of AC-20 (b); `GET /quality`, `?source=TURBINE-01`, `?source=NOPE`, `?max_findings=0`, `abc`, `1001`, repeated, `POST`; `:memory:` store; a row with `received_at` −5; every prepared input in `examples/` | 200; 200 (one source); 404; 400 ×4; 405; 503; 500; CLI exit 0 for each input, 3 for an unknown source, 2 for `--stale-after 0` |
+| AC-22 Reproducibility (quality) | NFR-1 | rows of AC-16 (a) and AC-17 plus another source, in 5 random orders with one duplicated row | 5 byte-identical JSON reports |
 
 ## 7. Out of scope and assumptions
 
@@ -101,6 +123,9 @@ Unless stated otherwise: one source `S`, epoch 1, `W = 64`, `max_gaps = 100`, `j
 - Tail loss and loss of whole epochs cannot be measured from received identifiers; they are only
   signalled (FR-4, FR-5). A heartbeat with the last sent seq would be needed (future work).
 - The report is a snapshot; PENDING values may become LOST or be filled later.
+- Version 1.1: the default limits fit the six simulated signals of the demo (about mean ± 10 σ,
+  step about 6 σ of the difference of two values). A real plant needs its own limits table.
+  Freshness partly covers the tail loss of FR-4: a source that stops sending becomes stale.
 
 ## 8. Changes during development (original wording kept)
 
@@ -112,4 +137,5 @@ Unless stated otherwise: one source `S`, epoch 1, `W = 64`, `max_gaps = 100`, `j
 | FR-7 | “A missing range with more than `jump_alert` seq values is marked `suspicious: true`” | “A missing range (as defined in FR-1, before the split of FR-2) … is marked … on every part it is split into” | Defect D2: the implementation flagged each part after the split, so a 4 101-value range split into 4 038 + 63 was not flagged. The intended meaning (the whole missing range) is now explicit; AC-08 (a) expects `[true, true]` instead of `[true, false]`, and AC-08 (b) checks the boundary. |
 | AC-06, AC-12, AC-13 | AC-06 (a) only; AC-12 without the 500 case; AC-13 without a time limit | AC-06 (b); AC-12 tampered database → 500; AC-13 “report < 1 s” | NFR-2 (demo database) and FR-10 (500) had no acceptance check; found in the second review. |
 | AC-13 wording | “also for the restart scenario (BOILER-01 restarts after record 750)” | “… restarts before its record 750, i.e. after 750 records of epoch 1” | “after record 750” could mean after seq 750; the run restarts before index 750 (`run_demo --restart BOILER-01:750`). |
+| Module scope (v1.1, 28.12) | “C7 Gap Accounting”: a loss report only (FR-1…FR-10) | “C7 Data Quality Analysis”: gap accounting stays the first part, unchanged; added FR-11…FR-15, NFR-1…NFR-3 extended, AC-15…AC-22 | Preliminary review: the teacher suggested data analysis instead of loss accounting only. Completeness is the first condition of any analysis (an average over data with 9 % missing can mislead), so it is kept and freshness, plausibility and a verdict are built on the same read-only design (ADR-001, addendum). |
 
