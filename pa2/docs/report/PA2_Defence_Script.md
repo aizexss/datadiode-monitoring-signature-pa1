@@ -38,7 +38,7 @@ python -m owtel.run_demo --seed 42 --n 1500 --db runs/restart.db --restart BOILE
 ```
 - Expected output: BOILER-01 lost 135, pending 4, epochs [1, 2]; TURBINE-01 lost 137, pending 5.
 - Open `runs/seed42-n1500-restart-BOILER-01-750-gaps.json`: epoch 1 has only LOST gaps and `too_old_arrivals` 1 → AC-05/AC-07.
-- `python results/verify_ac.py` → 23/23 PASS; AC-13: reported missing = sender's send log, per source and epoch.
+- `python results/verify_ac.py` → 29/29 PASS; AC-13: reported missing = sender's send log, per source and epoch.
 - Data quality (v1.1, if asked or time allows):
   `python -m owtel.run_demo --seed 42 --n 1500 --db runs/faulty.db --spike BOILER-01:500 --stuck TURBINE-01:900 --stop BOILER-01:1300 --quality`
   → BOILER-01 POOR (STALE, one OUT_OF_RANGE at seq 500), TURBINE-01 DEGRADED (one STUCK run); AC-20: findings = injected faults that reached the database.
@@ -58,3 +58,8 @@ python -m owtel.run_demo --seed 42 --n 1500 --db runs/restart.db --restart BOILE
    reading, not a file. Since v1.2 each record may carry `quality` (GOOD / UNCERTAIN / BAD), like the status that OPC UA and
    IEC 104 send with every value; BAD values give `SENSOR_BAD` and lower the verdict (FR-16, AC-23). Files (CSV archives) are
    a separate transfer: if one frame of a file is lost, the whole file fails its hash.
+8. *Does it follow industry practice?* The transfer part does: a signature on every frame and replay protection (ANSSI,
+   NCSC), window 64 (RFC 4303 default), rejected frames logged and counted. The checks follow QARTOD and OPC UA since v1.3:
+   step per elapsed period, flat line with tolerance, two range levels; every threshold is justified in ADR-002 and every
+   code mapped in `docs/quality_mapping.md`. Delivery (heartbeat, FEC, resend) is left to the product by the standards and is
+   listed as a limitation.

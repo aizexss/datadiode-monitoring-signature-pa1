@@ -281,7 +281,8 @@ def main(argv: list[str] | None = None) -> int:
         from .gap_reader import read_quality_snapshot
         from .quality_analyzer import analyze_quality
         snap = read_quality_snapshot(result.db_path)
-        report = analyze_quality(snap.samples, snap.too_old, window=WINDOW_SIZE)
+        report = analyze_quality(snap.samples, snap.too_old, window=WINDOW_SIZE,
+                                 rejected=snap.rejected)
         q_path = result.log_path.with_name(result.log_path.stem + "-quality.json")
         q_path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         for src, rep in report["sources"].items():

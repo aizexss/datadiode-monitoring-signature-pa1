@@ -1,4 +1,4 @@
-"""Stage 6: run every acceptance check AC-01..AC-23 and record input, expected, actual, status.
+"""Stage 6: run every acceptance check AC-01..AC-29 and record input, expected, actual, status.
 
     python results/verify_ac.py          # writes results/ac_results.md and results/ac_results.json
 
@@ -24,7 +24,8 @@ from owtel import run_demo as demo                       # noqa: E402
 from owtel.api import route                              # noqa: E402
 from owtel.gap_analyzer import GapInputError, analyze    # noqa: E402
 from owtel.gap_reader import read_quality_snapshot, read_snapshot  # noqa: E402
-from owtel.quality_analyzer import analyze_quality        # noqa: E402
+from owtel.quality_analyzer import (DEFAULT_LIMITS, FINDING_KINDS, REASON_CODES,  # noqa: E402
+                                    analyze_quality)
 from owtel.store import Store                            # noqa: E402
 
 S = "S"
@@ -67,6 +68,11 @@ def qf(report, source=S):
             for f in report["sources"][source]["plausibility"]["findings"]]
 
 
+def rs(report, source=S):
+    """AC-16: range and step findings only (SUSPECT_RANGE since v1.3 is checked by AC-26)."""
+    return [f for f in qf(report, source) if f[0] in ("OUT_OF_RANGE", "STEP")]
+
+
 def verdict(report, source=S):
     v = report["sources"][source]
     return [v["verdict"], [r["code"] for r in v["reasons"]]]
@@ -81,7 +87,7 @@ def quality_checks(tmp: Path, plain) -> None:
         samples = [tuple(r[:4]) + ((r[4] if isinstance(r[4], str) else
                                     json.dumps(r[4], separators=(",", ":"))).encode(),)
                    for r in data["samples"]]
-        kw = {k: data[k] for k in ("now", "stale_after") if k in data}
+        kw = {k: data[k] for k in ("now", "stale_after", "stuck_tolerance") if k in data}
         return analyze_quality(samples, **kw)
 
     r = from_file("ac15_out_of_range.json")
@@ -98,9 +104,9 @@ def quality_checks(tmp: Path, plain) -> None:
            "unusable_payloads_unparseable": unparse})
     check("AC-16 Step", "examples/ac16a, ac16b; 540 (epoch 1) then 569 (epoch 2)",
           {"a": [["OUT_OF_RANGE", 2, 2, 1], ["STEP", 4, 4, 1]], "b": [], "c": []},
-          {"a": qf(from_file("ac16a_step_reference.json"), "BOILER-01"),
-           "b": qf(from_file("ac16b_step_boundary.json"), "BOILER-01"),
-           "c": qf(analyze_quality(steam([540], epoch=1) + steam([569], epoch=2)))})
+          {"a": rs(from_file("ac16a_step_reference.json"), "BOILER-01"),
+           "b": rs(from_file("ac16b_step_boundary.json"), "BOILER-01"),
+           "c": rs(analyze_quality(steam([540], epoch=1) + steam([569], epoch=2)))})
     check("AC-17 Stuck", "examples/ac17a (6 stored equal values), ac17b (5)",
           {"a": [["STUCK", 1, 7, 6]], "b": []},
           {"a": qf(from_file("ac17a_stuck.json"), "BOILER-01"),
@@ -248,6 +254,94 @@ def quality_checks(tmp: Path, plain) -> None:
            "b_1_of_100": list(bad_verdict(1)), "b_5_of_100": list(bad_verdict(5)),
            "c_good_claim": good_claim, "d_TURBINE-01": qf(br, "TURBINE-01"),
            "d_BOILER-01": qf(br, "BOILER-01"), "e_v1_records_accepted": csq})
+
+    # v1.3 (review against industry practice): AC-24..AC-29
+    LIM = {"steam_temperature": (0.0, 1000.0, 10.0)}
+
+    def at(pairs, **kw):
+        return analyze_quality([(S, 1, q, q, qpay("steam_temperature", v)) for q, v in pairs],
+                               limits=LIM, **kw)
+    check("AC-24 Step over lost frames", "examples/ac24_step_after_gap.json; (0,100),(1,105),(4,135),(5,150); "
+          "(0,100),(1,105),(4,136); period 3: (0,100),(3,105),(9,125); limits (0, 1000, step 10)",
+          {"example": [["STEP", 5, 5, 1]], "boundary_30_of_3x10": [["STEP", 5, 5, 1]],
+           "31_over_3x10": [["STEP", 4, 4, 1]], "period_3": []},
+          {"example": qf(from_file("ac24_step_after_gap.json"), "BOILER-01"),
+           "boundary_30_of_3x10": qf(at([(0, 100), (1, 105), (4, 135), (5, 150)])),
+           "31_over_3x10": qf(at([(0, 100), (1, 105), (4, 136)])),
+           "period_3": qf(at([(0, 100), (3, 105), (9, 125)]))})
+    noisy = [(i, 545.5 + (0.04 if i % 2 else -0.04)) for i in range(8)]
+    check("AC-25 Stuck with tolerance", "examples/ac25_stuck_with_noise.json (tolerance 0.1); 8 values 545.5 ± 0.04 "
+          "with tolerance 0 / 0.1; first 5 of them with 0.1",
+          {"example": [["STUCK", 1, 7, 7]], "tol_0": [], "tol_0.1": [["STUCK", 0, 7, 8]], "five": []},
+          {"example": qf(from_file("ac25_stuck_with_noise.json"), "BOILER-01"),
+           "tol_0": qf(at(noisy)), "tol_0.1": qf(at(noisy, stuck_tolerance=0.1)),
+           "five": qf(at(noisy[:5], stuck_tolerance=0.1))})
+    three = {"steam_temperature": DEFAULT_LIMITS["steam_temperature"][:3]}
+    try:
+        analyze_quality(steam([540]), limits={"steam_temperature": (510.0, 570.0, 26.0, 500.0, 558.0)})
+        bad_limits = "accepted"
+    except ValueError:
+        bad_limits = "ValueError"
+    check("AC-26 Suspect range", "examples/ac26_suspect_range.json; 99 normal values + 560; 3-tuple limits; "
+          "suspect_min below min",
+          {"example": [["SUSPECT_RANGE", 1, 1, 1], ["OUT_OF_RANGE", 2, 2, 1]],
+           "one_suspect": ["DEGRADED", ["SUSPECT"]], "no_suspect_range": [], "invalid": "ValueError"},
+          {"example": qf(from_file("ac26_suspect_range.json"), "BOILER-01"),
+           "one_suspect": verdict(analyze_quality(steam([540 + i / 10 for i in range(99)] + [560]))),
+           "no_suspect_range": qf(analyze_quality(steam([540, 560]), limits=three)),
+           "invalid": bad_limits})
+    rf = analyze_quality(snap.samples, snap.too_old, rejected=snap.rejected)["rejected_frames"]
+    by_reason: dict = {}
+    for key, n in rf["by_verdict_reason"].items():
+        by_reason[key.split("/", 1)[1]] = by_reason.get(key.split("/", 1)[1], 0) + n
+    check("AC-27 Rejected frames", "demo seed 42 n 1500 (no faults); run log counters as truth",
+          {"quarantined": plain.log["verdicts"]["QUARANTINE"], "duplicates": plain.log["verdicts"]["DUPLICATE"],
+           "by_reason": plain.log["reasons"], "attributed_to_sources": False},
+          {"quarantined": rf["quarantined_total"], "duplicates": rf["duplicates_total"],
+           "by_reason": by_reason, "attributed_to_sources": rf["attributed_to_sources"]})
+    rng = random.Random(20261228)
+    prop_ok = 0
+    for _ in range(300):
+        rows_ = []
+        for src in ("A", "B"):
+            for epoch in range(1, rng.randint(1, 3) + 1):
+                n = rng.randint(1, 120)
+                for q in sorted(rng.sample(range(n), rng.randint(1, n))):
+                    rows_.append((src, epoch, q, q + 1000 * epoch,
+                                  qpay("steam_temperature", round(rng.uniform(530, 550), 2), src)))
+        base = analyze_quality(rows_)
+        sh = rows_[:] + [rng.choice(rows_)]
+        rng.shuffle(sh)
+        same_ = analyze_quality(sh) == base
+        ident = True
+        for src, rep in analyze([r[:3] for r in rows_])["sources"].items():
+            for ep_ in rep["epochs"]:
+                stored = {r[2] for r in rows_ if r[0] == src and r[1] == ep_["epoch"]}
+                miss = set()
+                for g_ in ep_["gaps"]:
+                    miss |= set(range(g_["first"], g_["last"] + 1))
+                ident &= miss == set(range(ep_["highest_seq"] + 1)) - stored
+        prop_ok += same_ and ident
+    wal = tmp / "wal.db"
+    st = Store(str(wal), "wal")
+    st._conn.execute("PRAGMA journal_mode=WAL")
+    st._conn.execute("INSERT INTO records (source, epoch, seq, payload, payload_sha256, received_at, run_id)"
+                     " VALUES ('S', 1, ?, ?, 'x', 0, 'wal')", (-2 ** 63, qpay("steam_temperature", 540)))
+    st._conn.commit()
+    wal_rows = [list(r[:3]) for r in read_quality_snapshot(wal).samples]
+    st.close()
+    check("AC-28 Properties and WAL", "300 seeded random inputs (2 sources, 1–3 epochs, up to 120 seq): shuffled + "
+          "duplicate; gap identity; SQLite in WAL mode with the writer open",
+          {"properties_hold": 300, "wal_rows": [["S", 1, 0]]},
+          {"properties_hold": prop_ok, "wal_rows": wal_rows})
+    mapping = (ROOT / "docs" / "quality_mapping.md").read_text(encoding="utf-8")
+    adr2 = (ROOT / "docs" / "adr" / "ADR-002-verdict-and-thresholds.md").read_text(encoding="utf-8")
+    params = ["window", "max_gaps", "jump_alert", "stale_after", "stuck_count", "stuck_tolerance",
+              "max_findings", "limits", "degraded_loss", "poor_loss", "poor_violation"]
+    check("AC-29 Codes mapped, thresholds justified", "every finding kind and reason code of the analyzer; every "
+          "report parameter", {"unmapped_codes": [], "unjustified_parameters": []},
+          {"unmapped_codes": [c for c in FINDING_KINDS + REASON_CODES if f"`{c}`" not in mapping],
+           "unjustified_parameters": [x for x in params if f"`{x}`" not in adr2]})
 
 QUALITY_GT: dict = {}
 
@@ -454,7 +548,7 @@ def main() -> int:
         text = json.dumps(v, sort_keys=True, default=str)
         return text.replace("|", "\\|")
 
-    lines = ["# PA2 verification results (AC-01…AC-23)", "",
+    lines = ["# PA2 verification results (AC-01…AC-29)", "",
              f"Generated by `python results/verify_ac.py` — commit `{commit}`, Python {meta['python']}, "
              f"{meta['platform']}; {meta['passed']}/{meta['total']} PASS in {meta['seconds']} s. "
              f"Gap report on the demo database (read + analyse, NFR-2): {demo_report_ms} ms; "

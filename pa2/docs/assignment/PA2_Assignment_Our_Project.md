@@ -15,9 +15,9 @@
 |---|---|---|
 | Module with identifiable **inputs** | of verified records: identifiers `(source, epoch, seq)`, receive time, telemetry value; authentic TOO_OLD rejections; parameters W, `max_gaps`, `jump_alert`, `stale_after`, limits table | ✓ |
 | … identifiable **outputs** | JSON gap report (LOST/PENDING ranges, lost, pending, loss ratio, `missing_epochs`) and quality report (completeness, freshness, plausibility findings, verdict with reasons) | ✓ |
-| … and a **method of verification** | 23 acceptance criteria with exact expected values; comparison with the sender's send log and with faults injected by the demo (ground truth); one check per threat control (Stage 6) | ✓ |
+| … and a **method of verification** | 29 acceptance criteria with exact expected values; comparison with the sender's send log and with faults injected by the demo (ground truth); one check per threat control (Stage 6) | ✓ |
 | **Main question:** how do the requirements influence the architecture? | three requirements decide it: the verified receive path must not change (NFR-4), the same data must give the same report (NFR-1), and LOST must mean exactly “the replay window can no longer accept the frame” (FR-2). They lead to a read-only, separate module (Stage 4) | ✓ |
-| … and which results show compliance? | AC-01…AC-23, above all AC-13 (reported gaps = records sent but not stored) and AC-20 (findings = faults injected into the demo) | ✓ |
+| … and which results show compliance? | AC-01…AC-29, above all AC-13 (reported gaps = records sent but not stored) and AC-20 (findings = faults injected into the demo) | ✓ |
 
 ## Stage 1. Analyze the Prototype Test Results
 
@@ -28,7 +28,7 @@
 | Describe the actual behaviour of the prototype | see the observation below | `results/observation.txt` | ✓ |
 | Describe the decision that must be made | which data must be recovered by other means, and whether a gap is final or the frame can still arrive | spec §1 | ✓ |
 | Module purpose, inputs, outputs | see Section 0 | spec §2 | ✓ |
-| Functional requirements: operations, results, special cases | FR-1…FR-16 (table below) | spec §3 | ✓ |
+| Functional requirements: operations, results, special cases | FR-1…FR-18 (table below) | spec §3 | ✓ |
 | Verifiable non-functional requirements | NFR-1…NFR-4 (table below) | spec §4 | ✓ |
 | **Deliverable:** observation + draft specification | draft before the AI review | `docs/spec_draft_v0.md` | ✓ |
 
@@ -50,10 +50,12 @@
 | FR-10 | `GET /gaps` with optional `source` and `max_gaps` (1…1 000); errors: 400 bad query, 404 unknown source, 405 other method, 500 invalid stored record, 503 no database file |
 | FR-11 | Quality report per source: completeness (from FR-1…FR-9), freshness, plausibility, verdict with reasons; every parameter echoed |
 | FR-12 | Freshness by the **receiver's** time: silence = now − last receive time; stale if silence > `stale_after` (100) |
-| FR-13 | Plausibility per parameter with limits (min, max, max step): OUT_OF_RANGE; STEP against the last in-range value; STUCK for ≥ 6 equal values in a row; UNPARSEABLE data |
+| FR-13 | Plausibility per parameter with limits (min, max, max_step): OUT_OF_RANGE; STEP if the change from the last in-range value exceeds max_step × the number of sample periods since it (so values around lost frames are not flagged); STUCK for at least 6 consecutive values whose spread is within a tolerance (default 0); UNPARSEABLE |
 | FR-14 | Verdict: POOR if stale, loss > 20 % or flagged values > 1 %; DEGRADED if loss > 1 %, any flagged value, a missing epoch or a suspicious gap; otherwise GOOD |
 | FR-15 | `GET /quality` and CLI with the same error rules as FR-10 |
 | FR-16 | Optional sensor flag `quality` (GOOD / UNCERTAIN / BAD; other value → UNPARSEABLE): a BAD value is reported as SENSOR_BAD and not used for range, step or stuck checks; GOOD and UNCERTAIN values are still checked; BAD share > 1 % → POOR, any BAD → DEGRADED |
+| FR-17 | Optional second, narrower “suspect” range per parameter: a value outside it but inside [min, max] is SUSPECT_RANGE (unusual but possible) and lowers the verdict only to DEGRADED |
+| FR-18 | The quality report counts rejected frames by verdict and reason; they are not attributed to sources, because the source id of a rejected frame is not authenticated |
 
 **Non-functional requirements.**
 
@@ -84,7 +86,7 @@
 
 | Requirement of the assignment | Our project | Where | |
 |---|---|---|---|
-| For each significant requirement: conditions of the check and expected result | 23 criteria, each with the requirements it checks, the input and an exact expected value | spec §6 | ✓ |
+| For each significant requirement: conditions of the check and expected result | 29 criteria, each with the requirements it checks, the input and an exact expected value | spec §6 | ✓ |
 | Normal inputs | AC-01, AC-02, AC-05, AC-07, AC-13, AC-20 | spec §6 | ✓ |
 | Boundary inputs | AC-03 (exactly `H − W`), AC-04 (seq 0 missing), AC-06 (missing epochs), AC-08 (2^64 jump; 4 096 vs 4 097), AC-09 (2 000 gaps), AC-16 (step exactly at the limit), AC-17 (5 vs 6 equal values), AC-18 (silence exactly at the limit) | spec §6 | ✓ |
 | Invalid inputs | AC-11 (bad rows, W = 0), AC-12 and AC-21 (bad queries, unknown source, POST, damaged database), AC-15 (unusable data), AC-23 (unknown sensor flag) | spec §6 | ✓ |
@@ -116,6 +118,12 @@
 | AC-21 Quality API | FR-15 | `GET /quality` with good and bad queries, POST | 200 / 400 / 404 / 405; damaged database → 500 |
 | AC-22 Reproducibility | NFR-1 | quality rows in 5 orders + a duplicate | 5 identical reports |
 | AC-23 Sensor quality flag | FR-16 | flags GOOD, UNCERTAIN, BAD (value 900), none, `OK`; 1 and 5 BAD of 100; 900 flagged GOOD; demo with 5 records flagged BAD | SENSOR_BAD (not OUT_OF_RANGE), UNPARSEABLE; DEGRADED / POOR; OUT_OF_RANGE; findings = the stored BAD records |
+| AC-24 Step over lost frames | FR-13 | 524 → 556 over 3 sample periods (step 26); 30 vs 31 over 3 × 10 | no STEP; STEP only at 31 |
+| AC-25 Stuck with tolerance | FR-13 | 8 values 545.5 ± 0.04, tolerance 0 / 0.1; 5 values | none / one STUCK; none |
+| AC-26 Suspect range | FR-17 | 560 (suspect), 571 (out of range); one suspect value in 100 | SUSPECT_RANGE, OUT_OF_RANGE; DEGRADED |
+| AC-27 Rejected frames | FR-18 | demo run; run log as truth | counts per reason equal the run log, not attributed to sources |
+| AC-28 Properties | NFR-1, FR-1 | 300 random inputs shuffled with a duplicate; database in WAL mode | identical reports; missing = [0, H] minus stored; rows read |
+| AC-29 Codes and thresholds | ADR-002 | every finding and reason code; every parameter | each code mapped to OPC UA / IEC 104 / IEC 61850 / QARTOD; each threshold justified |
 
 ## Stage 4. Compare Two Architecture Options
 
@@ -139,6 +147,8 @@
 
 **When A would be better:** if old records were deleted, if the database grew too large to read per report, or if a real-time alarm were required.
 
+**Verdict policy and thresholds (ADR-002).** Every threshold has a written reason and an analogue in practice (suspect range ≈ OPC UA EURange and QARTOD suspect span; stale ≈ IEC 104 NT, OPC UA Uncertain_LastUsableValue). One deliberate deviation: a silent source is POOR, stricter than OPC UA, because over a diode without a heartbeat silence cannot be told from a cut link. Our codes are mapped to OPC UA, IEC 60870-5-104, IEC 61850, QARTOD and ISO/IEC 25012 in `docs/quality_mapping.md`.
+
 **Extension to data quality (ADR-001 addendum).** After the preliminary review the module grew from gap accounting to data quality analysis. Option B takes this without new risk: the receive time and the values are already in the database, the reader takes them in the same read-only snapshot, and a new pure function builds freshness, plausibility and the verdict on top of the gap report. Option A would now need to keep the last value, the reference value and the run length of every parameter in a second state file.
 
 ## Stage 5. Architecture Diagram and Threat Model
@@ -149,7 +159,7 @@
 | Components and responsibilities | each box states what it does | Fig. 1 | ✓ |
 | Direction of data flows | arrows labelled with the data | Fig. 1 | ✓ |
 | Trust boundaries | TB1: channel → receiver (raw bytes). TB2: operator network → report (queries) | Fig. 1 | ✓ |
-| For each threat: component, consequence, control, how the control is verified | T1–T12 | `docs/threat_model.md`; table below | ✓ |
+| For each threat: component, consequence, control, how the control is verified | T1–T13 | `docs/threat_model.md`; table below | ✓ |
 | Control to evaluate in PA5 | T1: only authenticated identifiers enter gap accounting | threat model | ✓ |
 
 <figure class="figschem">
@@ -171,6 +181,7 @@
 | T10 Sender writes fresh-looking times | 2. Analyze (freshness) | a silent source looks alive | only the receiver's own receive time is used | sender time in the data is ignored |
 | T11 Flood of bad values | 2. Analyze, 3. Report | huge response | at most `max_findings` findings, exact total | 2 000 bad values → 10 listed |
 | T12 False sensor flag | 2. Analyze | wrong value trusted, or data hidden as “bad sensor” | a flag never switches checks off; BAD reported and counted in the verdict | value 900 flagged GOOD → OUT_OF_RANGE |
+| T13 Rejected frames blamed on a claimed source | 1. Read, 3. Report | false picture of which source is attacked | rejected frames counted by reason only, never per source | demo: counts equal the run log, no per-source split |
 
 ## Stage 6. Verification Method
 
@@ -192,11 +203,13 @@
 | FR-14 | AC-19 | each verdict level and reason |
 | FR-15 | AC-21 | HTTP status codes, CLI |
 | FR-16 | AC-23 | each flag, verdict levels, demo ground truth |
+| FR-13 (step, stuck), FR-17, FR-18 | AC-24, AC-25, AC-26, AC-27 | fixed input, exact findings; run log |
+| NFR-1, thresholds | AC-28, AC-29 | random inputs; documents checked by a test |
 | NFR-1 | AC-10, AC-22 | same data in 5 orders → identical JSON |
 | NFR-2, NFR-3 | AC-08, AC-09, AC-13, AC-20 | measured time, output size |
 | NFR-4 | AC-14 | PA1 tests, export hash, database hash |
 | Whole module | AC-13, AC-20 | ground truth: send log; faults injected by the demo |
-| Threat controls | T1–T12 | one check per control (Stage 5) |
+| Threat controls | T1–T13 | one check per control (Stage 5) |
 
 **Ground truth (AC-13).** The channel simulator is seeded, so the sender's log says exactly which records were sent. For every source and epoch, *sent − stored* (up to H) must equal *LOST ∪ PENDING* in the report, number by number. This is the strongest check because it does not depend on how the module itself computes gaps.
 

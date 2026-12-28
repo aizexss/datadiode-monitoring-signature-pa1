@@ -60,6 +60,7 @@ def read_snapshot(db_path: str | Path) -> Snapshot:
 class QualitySnapshot:
     samples: list[tuple]
     too_old: list[tuple]
+    rejected: dict = None      # (verdict, reason) -> count of non-FORWARD decisions (FR-18)
 
 
 def read_quality_snapshot(db_path: str | Path) -> QualitySnapshot:
@@ -75,5 +76,8 @@ def read_quality_snapshot(db_path: str | Path) -> QualitySnapshot:
                        "SELECT source, epoch, seq FROM decision_log"
                        " WHERE verdict = 'QUARANTINE' AND reason = 'TOO_OLD'"
                        " AND source IS NOT NULL AND source_label = source")]
+        rejected = {(v, r): n for v, r, n in conn.execute(
+            "SELECT verdict, reason, COUNT(*) FROM decision_log WHERE verdict != 'FORWARD'"
+            " GROUP BY verdict, reason")}
         conn.rollback()
-    return QualitySnapshot(samples, too_old)
+    return QualitySnapshot(samples, too_old, rejected)

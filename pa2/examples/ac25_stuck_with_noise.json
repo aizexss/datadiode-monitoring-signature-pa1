@@ -1,0 +1,114 @@
+{
+ "_doc": "AC-25 (v1.3): seven values within 545.46..545.54 (spread 0.08) with stuck_tolerance 0.1 -> one STUCK seq 1..7 count 7; with tolerance 0 -> no finding",
+ "stuck_tolerance": 0.1,
+ "samples": [
+  [
+   "BOILER-01",
+   1,
+   0,
+   0,
+   {
+    "component": "BOILER-01",
+    "parameter": "steam_temperature",
+    "value": 540,
+    "unit": "C"
+   }
+  ],
+  [
+   "BOILER-01",
+   1,
+   1,
+   1,
+   {
+    "component": "BOILER-01",
+    "parameter": "steam_temperature",
+    "value": 545.5,
+    "unit": "C"
+   }
+  ],
+  [
+   "BOILER-01",
+   1,
+   2,
+   2,
+   {
+    "component": "BOILER-01",
+    "parameter": "steam_temperature",
+    "value": 545.46,
+    "unit": "C"
+   }
+  ],
+  [
+   "BOILER-01",
+   1,
+   3,
+   3,
+   {
+    "component": "BOILER-01",
+    "parameter": "steam_temperature",
+    "value": 545.54,
+    "unit": "C"
+   }
+  ],
+  [
+   "BOILER-01",
+   1,
+   4,
+   4,
+   {
+    "component": "BOILER-01",
+    "parameter": "steam_temperature",
+    "value": 545.5,
+    "unit": "C"
+   }
+  ],
+  [
+   "BOILER-01",
+   1,
+   5,
+   5,
+   {
+    "component": "BOILER-01",
+    "parameter": "steam_temperature",
+    "value": 545.47,
+    "unit": "C"
+   }
+  ],
+  [
+   "BOILER-01",
+   1,
+   6,
+   6,
+   {
+    "component": "BOILER-01",
+    "parameter": "steam_temperature",
+    "value": 545.53,
+    "unit": "C"
+   }
+  ],
+  [
+   "BOILER-01",
+   1,
+   7,
+   7,
+   {
+    "component": "BOILER-01",
+    "parameter": "steam_temperature",
+    "value": 545.5,
+    "unit": "C"
+   }
+  ],
+  [
+   "BOILER-01",
+   1,
+   8,
+   8,
+   {
+    "component": "BOILER-01",
+    "parameter": "steam_temperature",
+    "value": 541,
+    "unit": "C"
+   }
+  ]
+ ]
+}

@@ -38,3 +38,7 @@ Format: `{"samples": [[source, epoch, seq, received_at, payload], ...], "now": �
 | `ac17a_stuck.json` | AC-17 (a) | one `STUCK` run seq 1…7, count 6 |
 | `ac17b_not_stuck.json` | AC-17 (b) | no finding (5 equal values) |
 | `ac18_freshness.json` | AC-18 | BOILER-01 silence 150 stale; TURBINE-01 silence 100 not stale |
+| `ac23_sensor_quality.json` | AC-23 | `SENSOR_BAD` seq 2, `UNPARSEABLE` seq 4 |
+| `ac24_step_after_gap.json` | AC-24 | `STEP` seq 5 only (no STEP over the two lost frames) |
+| `ac25_stuck_with_noise.json` | AC-25 | one `STUCK` seq 1…7, count 7 (tolerance 0.1 in the file) |
+| `ac26_suspect_range.json` | AC-26 | `SUSPECT_RANGE` seq 1, `OUT_OF_RANGE` seq 2 |

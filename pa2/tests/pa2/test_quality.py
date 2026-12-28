@@ -9,7 +9,7 @@ import pytest
 
 from owtel import run_demo as demo
 from owtel.api import route
-from owtel.gap_analyzer import GapInputError
+from owtel.gap_analyzer import GapInputError, analyze
 from owtel.gap_reader import read_quality_snapshot
 from owtel.quality_analyzer import (DEFAULT_LIMITS, DEGRADED, GOOD, OUT_OF_RANGE, POOR,
                                     SENSOR_BAD, STEP, STUCK, UNPARSEABLE, analyze_quality)
@@ -62,16 +62,21 @@ def test_ac15_unusable_payloads_are_unparseable(text):
     assert findings(rep) == [(UNPARSEABLE, 0, 0, 1)]
 
 
+def range_step(rep, source="S"):
+    """AC-16 looks at range and step findings only; SUSPECT_RANGE (v1.3) is AC-26."""
+    return [f for f in findings(rep, source) if f[0] in (OUT_OF_RANGE, STEP)]
+
+
 def test_ac16_step_uses_last_in_range_value(capsys):
     rep = from_example(capsys, "ac16a_step_reference.json")
-    assert findings(rep, "BOILER-01") == [(OUT_OF_RANGE, 2, 2, 1), (STEP, 4, 4, 1)]
+    assert range_step(rep, "BOILER-01") == [(OUT_OF_RANGE, 2, 2, 1), (STEP, 4, 4, 1)]
     rep = from_example(capsys, "ac16b_step_boundary.json")
-    assert findings(rep, "BOILER-01") == []
+    assert range_step(rep, "BOILER-01") == []
 
 
 def test_ac16_step_does_not_cross_epochs():
     rep = analyze_quality(steam([540], epoch=1) + steam([569], epoch=2, start=0))
-    assert findings(rep) == []
+    assert range_step(rep) == []
 
 
 def test_ac17_stuck_run(capsys):
@@ -345,3 +350,128 @@ def test_t12_good_flag_does_not_hide_a_wrong_value():
     """T12: a GOOD flag is the sender's claim; range, step and stuck checks still run."""
     rows = [("S", 1, 0, 0, qpayload(540, "GOOD")), ("S", 1, 1, 1, qpayload(900, "GOOD"))]
     assert findings(analyze_quality(rows)) == [(OUT_OF_RANGE, 1, 1, 1)]
+
+
+# ---------------------------------------------------------------- v1.3 (review against industry practice)
+
+from owtel.quality_analyzer import FINDING_KINDS, REASON_CODES, SUSPECT_RANGE  # noqa: E402
+
+LIM = {"steam_temperature": (0.0, 1000.0, 10.0)}
+
+
+def series_at(pairs, source="S", epoch=1):
+    """[(seq, value)] -> samples with received_at = seq."""
+    return [(source, epoch, q, q, payload("steam_temperature", v, source)) for q, v in pairs]
+
+
+def test_ac24_step_allows_change_over_lost_frames(capsys):
+    rep = from_example(capsys, "ac24_step_after_gap.json")
+    assert findings(rep, "BOILER-01") == [(STEP, 5, 5, 1)]
+    # period 1: 100 -> 130 over 3 periods (30 = 3 x 10, boundary) is no STEP; 130 -> 145 is
+    rep = analyze_quality(series_at([(0, 100), (1, 105), (4, 135), (5, 150)]), limits=LIM)
+    assert findings(rep) == [(STEP, 5, 5, 1)]
+    rep = analyze_quality(series_at([(0, 100), (1, 105), (4, 136)]), limits=LIM)
+    assert findings(rep) == [(STEP, 4, 4, 1)]          # 31 > 30
+    # the period is the parameter's own spacing (3 in the demo, three signals per source)
+    rep = analyze_quality(series_at([(0, 100), (3, 105), (9, 125)]), limits=LIM)
+    assert findings(rep) == []                          # 20 <= 2 periods x 10
+
+
+def test_ac25_stuck_with_tolerance(capsys):
+    rep = from_example(capsys, "ac25_stuck_with_noise.json")
+    assert findings(rep, "BOILER-01") == [(STUCK, 1, 7, 7)]
+    noisy = series_at([(i, 545.5 + (0.04 if i % 2 else -0.04)) for i in range(8)])
+    assert findings(analyze_quality(noisy, limits=LIM)) == []                     # tolerance 0
+    assert findings(analyze_quality(noisy, limits=LIM, stuck_tolerance=0.1)) == [(STUCK, 0, 7, 8)]
+    assert findings(analyze_quality(noisy[:5], limits=LIM, stuck_tolerance=0.1)) == []
+    with pytest.raises(ValueError):
+        analyze_quality(noisy, stuck_tolerance=-1)
+
+
+def test_ac26_suspect_range(capsys):
+    rep = from_example(capsys, "ac26_suspect_range.json")
+    assert findings(rep, "BOILER-01") == [(SUSPECT_RANGE, 1, 1, 1), (OUT_OF_RANGE, 2, 2, 1)]
+    one = steam([540 + i / 10 for i in range(99)] + [560])
+    assert verdict(analyze_quality(one)) == (DEGRADED, ["SUSPECT"])     # suspect alone: DEGRADED
+    three = {"steam_temperature": DEFAULT_LIMITS["steam_temperature"][:3]}
+    assert findings(analyze_quality(steam([540, 560]), limits=three)) == []   # no suspect range
+    for bad in [(510.0, 570.0, 26.0, 500.0, 558.0), (510.0, 570.0, 26.0, 560.0, 550.0),
+                (510.0, 570.0, 26.0, 522.0)]:
+        with pytest.raises(ValueError):
+            analyze_quality(steam([540]), limits={"steam_temperature": bad})
+
+
+def test_ac27_rejected_frames_summary(faulty, tmp_path):
+    run = faulty["plain"]
+    snap = read_quality_snapshot(run.db_path)
+    rep = analyze_quality(snap.samples, snap.too_old, rejected=snap.rejected)
+    rf = rep["rejected_frames"]
+    assert rf["quarantined_total"] == run.log["verdicts"]["QUARANTINE"] == 316
+    assert rf["duplicates_total"] == run.log["verdicts"]["DUPLICATE"] == 265
+    by_reason = {}
+    for key, n in rf["by_verdict_reason"].items():
+        by_reason[key.split("/", 1)[1]] = by_reason.get(key.split("/", 1)[1], 0) + n
+    assert by_reason == run.log["reasons"]
+    assert rf["attributed_to_sources"] is False
+    store = Store(str(run.db_path), "api-test")
+    try:
+        status, body = call(store, "/quality")
+    finally:
+        store.close()
+    assert status == 200 and body["rejected_frames"] == rf
+    assert "rejected_frames" not in analyze_quality(snap.samples)      # only when given
+
+
+def test_ac28_properties_random_inputs():
+    """Order, duplicates and the gap identity on 300 seeded random inputs (stdlib random)."""
+    rng = random.Random(20261228)
+    for case in range(300):
+        rows = []
+        for src in ("A", "B"):
+            for epoch in range(1, rng.randint(1, 3) + 1):
+                n = rng.randint(1, 120)
+                kept = sorted(rng.sample(range(n), rng.randint(1, n)))
+                rows += [(src, epoch, q, q + 1000 * epoch,
+                          payload("steam_temperature", round(rng.uniform(530, 550), 2), src))
+                         for q in kept]
+        base = analyze_quality(rows)
+        shuffled = rows[:] + [rng.choice(rows)]
+        rng.shuffle(shuffled)
+        assert analyze_quality(shuffled) == base, case                   # NFR-1
+        gaps = analyze([r[:3] for r in rows])
+        for src, rep in gaps["sources"].items():
+            for ep in rep["epochs"]:
+                stored = {r[2] for r in rows if r[0] == src and r[1] == ep["epoch"]}
+                missing = set()
+                for g in ep["gaps"]:
+                    missing |= set(range(g["first"], g["last"] + 1))
+                assert missing == set(range(ep["highest_seq"] + 1)) - stored, case
+                assert ep["lost"] + ep["pending"] == len(missing)
+
+
+def test_ac28_reader_on_wal_database(tmp_path):
+    db = tmp_path / "wal.db"
+    store = Store(str(db), "wal")
+    try:
+        store._conn.execute("PRAGMA journal_mode=WAL")
+        store._conn.execute(
+            "INSERT INTO records (source, epoch, seq, payload, payload_sha256, received_at, run_id)"
+            " VALUES ('S', 1, ?, ?, 'x', 0, 'wal')", (0 - 2 ** 63, payload("steam_temperature", 540)))
+        store._conn.commit()
+        snap = read_quality_snapshot(db)             # writer still open, WAL file present
+        assert [(s, e, q) for s, e, q, _, _ in snap.samples] == [("S", 1, 0)]
+    finally:
+        store.close()
+
+
+def test_ac29_every_code_is_mapped_and_every_threshold_justified():
+    docs = Path(__file__).resolve().parents[2] / "docs"
+    mapping = (docs / "quality_mapping.md").read_text(encoding="utf-8")
+    for code in FINDING_KINDS + REASON_CODES:
+        assert f"`{code}`" in mapping, code
+    adr = (docs / "adr" / "ADR-002-verdict-and-thresholds.md").read_text(encoding="utf-8")
+    rep = analyze_quality(steam([540]))
+    names = ["stale_after", "stuck_count", "stuck_tolerance", "max_findings", "window",
+             "max_gaps", "jump_alert"] + list(rep["thresholds"]) + ["limits"]
+    for name in names:
+        assert f"`{name}`" in adr, name

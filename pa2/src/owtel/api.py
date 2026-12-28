@@ -156,7 +156,7 @@ def _gaps(store: Store, path: str, gap_window: int | None = None,
         if quality:
             snap = read_quality_snapshot(store.path)
             report = analyze_quality(snap.samples, snap.too_old, window=window,
-                                     max_findings=max_gaps)
+                                     max_findings=max_gaps, rejected=snap.rejected)
         else:
             snap = read_snapshot(store.path)
             report = analyze(snap.records, snap.too_old, window=window, max_gaps=max_gaps)

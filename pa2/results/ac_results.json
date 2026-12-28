@@ -1,12 +1,12 @@
 {
   "meta": {
-    "commit": "676f1f8",
+    "commit": "559bd9c",
     "demo_plain": {
       "export_sha256": "19b35d6b5d26635ab959977b6822c9815da4466d53c71ba243552494647665f6",
       "frames_sent": 3000,
       "records": 2720
     },
-    "demo_report_ms": 4.1,
+    "demo_report_ms": 3.2,
     "demo_restart": {
       "export_sha256": "65a58184af874d2948683b5fdea74cadeef28f43fc0ba4a2eceb1792d12ab610",
       "frames_sent": 3000,
@@ -47,7 +47,7 @@
         "undetectable_tail": 0
       }
     },
-    "passed": 23,
+    "passed": 29,
     "platform": "Linux",
     "python": "3.13.18",
     "quality_ground_truth": {
@@ -60,7 +60,7 @@
       ],
       "boiler_silence": 214,
       "injected": 11,
-      "quality_report_ms": 13.5,
+      "quality_report_ms": 13.9,
       "spike_stored": 1,
       "stuck_stored": [
         903,
@@ -71,8 +71,8 @@
         927
       ]
     },
-    "seconds": 61.2,
-    "total": 23
+    "seconds": 36.8,
+    "total": 29
   },
   "results": [
     {
@@ -1036,6 +1036,230 @@
         ]
       },
       "input": "examples/ac23_sensor_quality.json; 1 and 5 BAD of 100; GOOD flag on 900; demo --bad TURBINE-01:200 (run log as truth); PA1 demo without flag",
+      "status": "PASS"
+    },
+    {
+      "ac": "AC-24 Step over lost frames",
+      "actual": {
+        "31_over_3x10": [
+          [
+            "STEP",
+            4,
+            4,
+            1
+          ]
+        ],
+        "boundary_30_of_3x10": [
+          [
+            "STEP",
+            5,
+            5,
+            1
+          ]
+        ],
+        "example": [
+          [
+            "STEP",
+            5,
+            5,
+            1
+          ]
+        ],
+        "period_3": []
+      },
+      "expected": {
+        "31_over_3x10": [
+          [
+            "STEP",
+            4,
+            4,
+            1
+          ]
+        ],
+        "boundary_30_of_3x10": [
+          [
+            "STEP",
+            5,
+            5,
+            1
+          ]
+        ],
+        "example": [
+          [
+            "STEP",
+            5,
+            5,
+            1
+          ]
+        ],
+        "period_3": []
+      },
+      "input": "examples/ac24_step_after_gap.json; (0,100),(1,105),(4,135),(5,150); (0,100),(1,105),(4,136); period 3: (0,100),(3,105),(9,125); limits (0, 1000, step 10)",
+      "status": "PASS"
+    },
+    {
+      "ac": "AC-25 Stuck with tolerance",
+      "actual": {
+        "example": [
+          [
+            "STUCK",
+            1,
+            7,
+            7
+          ]
+        ],
+        "five": [],
+        "tol_0": [],
+        "tol_0.1": [
+          [
+            "STUCK",
+            0,
+            7,
+            8
+          ]
+        ]
+      },
+      "expected": {
+        "example": [
+          [
+            "STUCK",
+            1,
+            7,
+            7
+          ]
+        ],
+        "five": [],
+        "tol_0": [],
+        "tol_0.1": [
+          [
+            "STUCK",
+            0,
+            7,
+            8
+          ]
+        ]
+      },
+      "input": "examples/ac25_stuck_with_noise.json (tolerance 0.1); 8 values 545.5 \u00b1 0.04 with tolerance 0 / 0.1; first 5 of them with 0.1",
+      "status": "PASS"
+    },
+    {
+      "ac": "AC-26 Suspect range",
+      "actual": {
+        "example": [
+          [
+            "SUSPECT_RANGE",
+            1,
+            1,
+            1
+          ],
+          [
+            "OUT_OF_RANGE",
+            2,
+            2,
+            1
+          ]
+        ],
+        "invalid": "ValueError",
+        "no_suspect_range": [],
+        "one_suspect": [
+          "DEGRADED",
+          [
+            "SUSPECT"
+          ]
+        ]
+      },
+      "expected": {
+        "example": [
+          [
+            "SUSPECT_RANGE",
+            1,
+            1,
+            1
+          ],
+          [
+            "OUT_OF_RANGE",
+            2,
+            2,
+            1
+          ]
+        ],
+        "invalid": "ValueError",
+        "no_suspect_range": [],
+        "one_suspect": [
+          "DEGRADED",
+          [
+            "SUSPECT"
+          ]
+        ]
+      },
+      "input": "examples/ac26_suspect_range.json; 99 normal values + 560; 3-tuple limits; suspect_min below min",
+      "status": "PASS"
+    },
+    {
+      "ac": "AC-27 Rejected frames",
+      "actual": {
+        "attributed_to_sources": false,
+        "by_reason": {
+          "BAD_SIGNATURE": 230,
+          "HASH_MISMATCH": 78,
+          "MALFORMED": 5,
+          "SAME_ID_SAME_HASH": 265,
+          "UNKNOWN_SOURCE": 3
+        },
+        "duplicates": 265,
+        "quarantined": 316
+      },
+      "expected": {
+        "attributed_to_sources": false,
+        "by_reason": {
+          "BAD_SIGNATURE": 230,
+          "HASH_MISMATCH": 78,
+          "MALFORMED": 5,
+          "SAME_ID_SAME_HASH": 265,
+          "UNKNOWN_SOURCE": 3
+        },
+        "duplicates": 265,
+        "quarantined": 316
+      },
+      "input": "demo seed 42 n 1500 (no faults); run log counters as truth",
+      "status": "PASS"
+    },
+    {
+      "ac": "AC-28 Properties and WAL",
+      "actual": {
+        "properties_hold": 300,
+        "wal_rows": [
+          [
+            "S",
+            1,
+            0
+          ]
+        ]
+      },
+      "expected": {
+        "properties_hold": 300,
+        "wal_rows": [
+          [
+            "S",
+            1,
+            0
+          ]
+        ]
+      },
+      "input": "300 seeded random inputs (2 sources, 1\u20133 epochs, up to 120 seq): shuffled + duplicate; gap identity; SQLite in WAL mode with the writer open",
+      "status": "PASS"
+    },
+    {
+      "ac": "AC-29 Codes mapped, thresholds justified",
+      "actual": {
+        "unjustified_parameters": [],
+        "unmapped_codes": []
+      },
+      "expected": {
+        "unjustified_parameters": [],
+        "unmapped_codes": []
+      },
+      "input": "every finding kind and reason code of the analyzer; every report parameter",
       "status": "PASS"
     }
   ]

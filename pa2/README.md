@@ -16,6 +16,12 @@ sensor, unusable payload) and a verdict per source (GOOD / DEGRADED / POOR with 
 and IEC 104 send with each value); BAD values are reported as `SENSOR_BAD` and count in the verdict: FR-16, AC-23, T12.
 Records without the field (PA1 format) are still accepted.
 
+**Version 1.3 (28.12, review against industry practice):** STEP allows larger changes over lost frames (rate of change,
+as QARTOD), STUCK accepts a noise tolerance, a second "suspect" range per parameter (OPC UA EURange / QARTOD), counts of
+rejected frames in the quality report (ANSSI R.149); every threshold justified in
+[ADR-002](docs/adr/ADR-002-verdict-and-thresholds.md), every code mapped to OPC UA / IEC 104 / IEC 61850 / QARTOD /
+ISO/IEC 25012 in [`docs/quality_mapping.md`](docs/quality_mapping.md): FR-17, FR-18, AC-24…AC-29, T13.
+
 ## Materials
 
 | Deliverable | Location |
@@ -25,7 +31,7 @@ Records without the field (PA1 format) are still accepted.
 | Prototype observation | [`results/observation.txt`](results/observation.txt) (`results/observation.py`) |
 | Draft specification (before AI review) | [`docs/spec_draft_v0.md`](docs/spec_draft_v0.md) |
 | AI-assisted clarification: prompt, verbatim answer, decisions | [`ai_logs/pa2/`](ai_logs/pa2/) |
-| Specification, acceptance criteria AC-01…AC-23 | [`docs/specification.md`](docs/specification.md) |
+| Specification, acceptance criteria AC-01…AC-29 | [`docs/specification.md`](docs/specification.md) |
 | ADR | [`docs/adr/ADR-001-gap-accounting-architecture.md`](docs/adr/ADR-001-gap-accounting-architecture.md) |
 | Architecture diagram + diagram-to-code mapping | [`docs/img/fig_architecture.svg`](docs/img/fig_architecture.svg), [`docs/architecture.md`](docs/architecture.md) |
 | Threat model (T1–T8; T1 is used in PA5) | [`docs/threat_model.md`](docs/threat_model.md) |
@@ -58,9 +64,9 @@ instead of the `export` line.
 cd pa2
 python -m venv .venv && . .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements-lock.txt               # or requirements.txt (minimum versions)
-python -m pytest -q                                   # 311 passed (193 PA1 + 118 PA2)
+python -m pytest -q                                   # 321 passed (193 PA1 + 128 PA2)
 python -m pytest -q tests/pa2 -v                      # PA2 checks only
-python results/verify_ac.py                           # AC-01..AC-23 table -> results/ac_results.md (23/23 PASS)
+python results/verify_ac.py                           # AC-01..AC-29 table -> results/ac_results.md (29/29 PASS)
 python results/observation.py                         # Stage 1 observation -> results/observation.txt
 export PYTHONPATH=src
 python -m owtel.run_demo --seed 42 --n 1500 --db runs/demo.db --gaps

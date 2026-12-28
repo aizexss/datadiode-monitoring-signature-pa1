@@ -21,6 +21,13 @@ files = {
                 [["TURBINE-01", 1, i, 140 + i, {"component": "TURBINE-01", "parameter": "shaft_speed", "value": 3000 + i, "unit": "rpm"}] for i in range(11)]},
  "ac23_sensor_quality.json": {"_doc": "AC-23 (v1.2): sensor quality flag. seq 0 GOOD, seq 1 UNCERTAIN (checked as usual), seq 2 BAD 900 -> SENSOR_BAD only (not OUT_OF_RANGE, not a step reference), seq 3 no flag (format v1), seq 4 unknown flag 'OK' -> UNPARSEABLE",
      "samples": [["BOILER-01", 1, i, i, r] for i, r in enumerate([dict(P("steam_temperature", 540), quality="GOOD"), dict(P("steam_temperature", 541), quality="UNCERTAIN"), dict(P("steam_temperature", 900), quality="BAD"), P("steam_temperature", 542), dict(P("steam_temperature", 543), quality="OK")])]},
+ "ac24_step_after_gap.json": {"_doc": "AC-24 (v1.3): seq 2 and 3 not stored. 524 -> 556 over 3 sample periods (32 <= 3 x 26): no STEP; 556 -> 524 at the next seq (32 > 26): STEP seq 5",
+     "samples": [s for s in series("BOILER-01", [523, 524, 0, 0, 556, 524]) if s[2] not in (2, 3)]},
+ "ac25_stuck_with_noise.json": {"_doc": "AC-25 (v1.3): seven values within 545.46..545.54 (spread 0.08) with stuck_tolerance 0.1 -> one STUCK seq 1..7 count 7; with tolerance 0 -> no finding",
+     "stuck_tolerance": 0.1,
+     "samples": series("BOILER-01", [540, 545.5, 545.46, 545.54, 545.5, 545.47, 545.53, 545.5, 541])},
+ "ac26_suspect_range.json": {"_doc": "AC-26 (v1.3): steam suspect range 522..558, hard range 510..570: 560 -> SUSPECT_RANGE seq 1; 571 -> OUT_OF_RANGE seq 2; 1 of 4 values out of range -> POOR with reasons IMPLAUSIBLE_HIGH and SUSPECT; a suspect value alone gives DEGRADED [SUSPECT]",
+     "samples": series("BOILER-01", [540, 560, 571, 541])},
 }
 for name, data in files.items():
     (ex / name).write_text(json.dumps(data, indent=1) + "\n", encoding="utf-8")

@@ -1,0 +1,53 @@
+{
+ "_doc": "AC-24 (v1.3): seq 2 and 3 not stored. 524 -> 556 over 3 sample periods (32 <= 3 x 26): no STEP; 556 -> 524 at the next seq (32 > 26): STEP seq 5",
+ "samples": [
+  [
+   "BOILER-01",
+   1,
+   0,
+   0,
+   {
+    "component": "BOILER-01",
+    "parameter": "steam_temperature",
+    "value": 523,
+    "unit": "C"
+   }
+  ],
+  [
+   "BOILER-01",
+   1,
+   1,
+   1,
+   {
+    "component": "BOILER-01",
+    "parameter": "steam_temperature",
+    "value": 524,
+    "unit": "C"
+   }
+  ],
+  [
+   "BOILER-01",
+   1,
+   4,
+   4,
+   {
+    "component": "BOILER-01",
+    "parameter": "steam_temperature",
+    "value": 556,
+    "unit": "C"
+   }
+  ],
+  [
+   "BOILER-01",
+   1,
+   5,
+   5,
+   {
+    "component": "BOILER-01",
+    "parameter": "steam_temperature",
+    "value": 524,
+    "unit": "C"
+   }
+  ]
+ ]
+}

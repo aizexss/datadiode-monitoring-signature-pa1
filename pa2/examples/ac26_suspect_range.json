@@ -1,0 +1,53 @@
+{
+ "_doc": "AC-26 (v1.3): steam suspect range 522..558, hard range 510..570: 560 -> SUSPECT_RANGE seq 1; 571 -> OUT_OF_RANGE seq 2; 1 of 4 values out of range -> POOR with reasons IMPLAUSIBLE_HIGH and SUSPECT; a suspect value alone gives DEGRADED [SUSPECT]",
+ "samples": [
+  [
+   "BOILER-01",
+   1,
+   0,
+   0,
+   {
+    "component": "BOILER-01",
+    "parameter": "steam_temperature",
+    "value": 540,
+    "unit": "C"
+   }
+  ],
+  [
+   "BOILER-01",
+   1,
+   1,
+   1,
+   {
+    "component": "BOILER-01",
+    "parameter": "steam_temperature",
+    "value": 560,
+    "unit": "C"
+   }
+  ],
+  [
+   "BOILER-01",
+   1,
+   2,
+   2,
+   {
+    "component": "BOILER-01",
+    "parameter": "steam_temperature",
+    "value": 571,
+    "unit": "C"
+   }
+  ],
+  [
+   "BOILER-01",
+   1,
+   3,
+   3,
+   {
+    "component": "BOILER-01",
+    "parameter": "steam_temperature",
+    "value": 541,
+    "unit": "C"
+   }
+  ]
+ ]
+}
