@@ -139,7 +139,7 @@ ADR: `docs/adr/ADR-001-gap-accounting-architecture.md`.
 
 <div class="figland">
 
-<figure><img src="img/fig_architecture.svg" alt="Architecture"><figcaption>Fig. 1. Data sources and recipients, components, labelled data flows and trust boundaries TB1 (channel → verifier) and TB2 (operator network → API). Green: C7 (PA2; C7d quality since v1.1). Blue: PA1 receive path, unchanged. Dashed: local CLI that calls C7a and C7b without HTTP.</figcaption></figure>
+<figure><img src="img/fig_architecture.svg" alt="Architecture"><figcaption>Fig. 1. Data sources and recipients, components, labelled data flows and trust boundaries TB1 (channel → verifier) and TB2 (operator network → API). Green: C7 (PA2; C7d quality since v1.1). Blue: PA1 receive path, unchanged. Grey dashed: local CLI on the receiver host that calls C7a and C7b without HTTP (it does not cross TB2). Threats T1–T13 are listed under the diagram.</figcaption></figure>
 
 </div>
 
