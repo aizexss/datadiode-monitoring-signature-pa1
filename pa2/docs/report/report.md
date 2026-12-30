@@ -14,13 +14,13 @@
 
 ## 1. Project and Module Description
 
-**Project objective (from PA1).** A receiver at the end of a one-way channel (data diode) verifies signed telemetry frames of simulated plant components (`BOILER-01`, `TURBINE-01`), removes duplicates with a bounded replay window (W = 64) and stores verified records with provenance. The channel can lose, duplicate, reorder, corrupt and forge frames; there is no retransmission and no feedback to the sender.
+**Project objective (from PA1).** A receiver at the end of a one-way channel (data diode) verifies signed telemetry frames of simulated plant components (`BOILER-01`, `TURBINE-01`), removes duplicates with a bounded replay window (W = 64) and stores verified records with provenance. The channel can lose, duplicate, reorder, corrupt and forge frames; there is no retransmission and no feedback to the sender. **Where the data comes from (Fig. 1).** In a plant, controllers (PLC/RTU) feed SCADA and the historian; a TX gateway at the edge of the OT network reads (polls) the values, hashes and signs each record with a private key that never leaves it. The receiver checks the signature with public keys installed offline, so a frame changed or replaced after signing is rejected. In the project the plant and SCADA are simulated by seeded signals (`run_demo`).
 
 **Observation from PA1 that defines the module.** In the seeded PA1 demo (seed 42, 1 500 records per source) the sender produced 3 000 frames and the receiver stored 2 720 records (FORWARD 2 720, DUPLICATE 265, QUARANTINE 316). The receiver reports how many frames it accepted and rejected, but not **which** records never arrived: the send log shows 280 missing (155 dropped, 125 corrupted without a clean copy; `results/observation.py`). With no back channel, only the receiver can tell the operator which data must be recovered by other means and whether a gap is final.
 
 **Module purpose.** C7 *Gap Accounting* produces, on request, a report per source and epoch: missing sequence numbers as ranges, the state of each range (`PENDING`: the replay window can still accept the frame; `LOST`: it never can), the loss ratio, frames that arrived too late, and signals for what cannot be measured (tail loss, missing epochs). Input: a read-only snapshot of the receiver database. Output: JSON via `GET /gaps` and `run_demo --gaps`.
 
-**Version 1.1 (after the preliminary review).** At the teacher's suggestion C7 became a data quality analysis: gap accounting stays the first part (analysis of values misleads when data is missing), and C7 adds **freshness** (by receiver time), **plausibility** (out of range, step, frozen sensor, unusable payload) and a **verdict** per source (GOOD / DEGRADED / POOR): `GET /quality`, `run_demo --quality`. **Version 1.2** adds the sensor's own status of each value (`quality`: GOOD / UNCERTAIN / BAD) to the record format (§2.3). **Version 1.3** applies a review against industry practice (§6): checks refined as in QARTOD and OPC UA, every threshold justified (ADR-002).
+**Version 1.1 (after the preliminary review).** C7 became a data quality analysis: gap accounting stays the first part, and C7 adds **freshness** (receiver time), **plausibility** (range, step, frozen sensor, unusable payload) and a **verdict** per source (GOOD / DEGRADED / POOR): `GET /quality`. **Version 1.2** adds the sensor's own status of each value (`quality`: GOOD / UNCERTAIN / BAD) to the record format (§2.3). **Version 1.3** applies a review against industry practice (§6): checks refined as in QARTOD and OPC UA, every threshold justified (ADR-002).
 
 **How this report answers the assessment criteria.**
 
@@ -64,6 +64,8 @@ Full text: `docs/specification.md`. Draft before AI review: `docs/spec_draft_v0.
 | FR-16 | Optional `quality` per record (GOOD / UNCERTAIN / BAD, else `UNPARSEABLE`; no field = format v1, accepted): BAD → `SENSOR_BAD`, not range/step/stuck-checked; GOOD and UNCERTAIN still checked; BAD share > 1 % → POOR, any BAD → DEGRADED |
 | FR-17 | Optional suspect range inside [min, max]: `SUSPECT_RANGE`, reason `SUSPECT` → DEGRADED only (v1.3) |
 | FR-18 | `rejected_frames`: counts of rejected frames by verdict and reason, not attributed to sources (v1.3) |
+
+**Why W = 64.** It is the RFC 4303 default replay window (minimum 32) used by the receiver since PA1; the simulated channel delays a frame by at most 16 positions, so a late frame is still inside the window and is shown PENDING, not LOST. W is a parameter, echoed in every report (T8).
 
 **Non-functional requirements.** NFR-1 *Reproducibility*: same snapshot and parameters → byte-identical JSON (gap and quality report), independent of row order. NFR-2 *Performance*: < 1 s for each report on the demo database (3 000 records) and for one gap of 2^64 − 2 values. NFR-3 *Bounded output*: ≤ `max_gaps` ranges per epoch, ≤ `max_findings` findings per source. NFR-4 *PA1 unchanged*: C7 only reads; 193 PA1 tests pass; demo export SHA-256 stays `19b35d6b…665f6`; the database file does not change.
 
@@ -116,7 +118,7 @@ Default: one source, epoch 1, W = 64; `a..b` = every seq from a to b.
 
 ## 3. Architecture Decision
 
-ADR: `docs/adr/ADR-001-gap-accounting-architecture.md`.
+ADR: `docs/adr/ADR-001-gap-accounting-architecture.md`. **Context:** the data path is controllers → SCADA / historian → TX gateway (C1: reads, hashes, signs) → diode channel (C2) → receiver (C3 verify, C4/C6 store) → database → C7. C7 sits at the end and sees only what passed verification.
 
 **Option A — incremental tracker inside the receive path.** A `GapTracker` called by `Store.apply()` after each FORWARD (like the C6 window) keeps open gap ranges per source and epoch, saves its state to a file and serves it via `/gaps`. **Option B — separate read-side component.** C7a `GapReader` opens the database read-only and returns identifiers; C7b `GapAnalyzer` is a pure function from those identifiers to the report; C7c, the `/gaps` route, validates the query and calls both.
 
@@ -139,7 +141,7 @@ ADR: `docs/adr/ADR-001-gap-accounting-architecture.md`.
 
 <div class="figland">
 
-<figure><img src="img/fig_architecture.svg" alt="Architecture"><figcaption>Fig. 1. Data sources and recipients, components, labelled data flows and trust boundaries TB1 (channel → verifier) and TB2 (operator network → API). Green: C7 (PA2; C7d quality since v1.1). Blue: PA1 receive path, unchanged. Grey dashed: local CLI on the receiver host that calls C7a and C7b without HTTP (it does not cross TB2). Threats T1–T13 are listed under the diagram.</figcaption></figure>
+<figure><img src="img/fig_architecture.svg" alt="Architecture"><figcaption>Fig. 1. Data source (plant and SCADA, simulated), TX gateway where frames are signed, recipients, components, labelled data flows and trust boundaries TB1 (channel → verifier) and TB2 (operator network → API). Green: C7 (PA2; C7d quality since v1.1). Blue: PA1 receive path, unchanged. Grey dashed: local CLI on the receiver host that calls C7a and C7b without HTTP (it does not cross TB2). Threats T1–T13 are listed under the diagram.</figcaption></figure>
 
 </div>
 
@@ -159,7 +161,7 @@ Full table: `docs/threat_model.md`. Trust boundaries: **TB1**, where untrusted f
 | T8 | W differs from the receiver window | C7c → C7b | wrong PENDING/LOST | W set for the server, echoed | `test_t8…` |
 | T9–T13 | Wrong limits; sender writes fresh-looking times; flood of bad values; false sensor flag; rejected frames blamed on a claimed source | C7d, C7c | faults hidden or false alarms; silent source looks alive; oversized response; wrong value trusted; false picture of attacks | limits validated, justified (ADR-002), echoed; freshness by receiver `received_at`; ≤ `max_findings`; a flag never switches checks off; rejected frames counted by reason only | `test_t9…`…`test_t12…`, AC-23, AC-26, AC-27 |
 
-Residual risks: no API authentication; ranges are bounded per epoch, not per response, and parallel requests are not rate-limited; a plausible but false row inserted by someone with file access is not detected (would need signed records or a hash chain); tail loss is not measured (since v1.1 a stopped source becomes stale); wrong but plausible values from an authentic sender are not detected. **Control carried into PA5:** T1, “only authenticated identifiers enter gap accounting”.
+Residual risks: no API authentication; ranges are bounded per epoch, not per response, and parallel requests are not rate-limited; a plausible but false row inserted by someone with file access is not detected (would need signed records or a hash chain); tail loss is not measured (since v1.1 a stopped source becomes stale); wrong but plausible values from an authentic sender are not detected. **Before TB1 (outside C7):** a compromised SCADA or TX gateway, or a stolen private key, produces correctly signed false data; this needs protection in the OT network (key in an HSM/TPM, offline key rotation) and is only partly caught by the plausibility checks. **Control carried into PA5:** T1, “only authenticated identifiers enter gap accounting”.
 
 ## 5. Implementation and Verification
 
@@ -179,7 +181,7 @@ Residual risks: no API authentication; ranges are bounded per epoch, not per res
 
 </div>
 
-**Working scenario.** `run_demo --seed 42 --n 1500 --restart BOILER-01:750 --gaps`: C1 signs 3 000 frames and BOILER-01 restarts (epoch 1 → 2); C2 distorts the stream; C3/C4/C6 store 2 719 records and reject one authentic epoch-1 frame as TOO_OLD; C7a reads the identifiers and that one TOO_OLD entry; for BOILER-01, C7b reports 68 LOST values in epoch 1 (`too_old_arrivals` 1), and 67 LOST and 4 PENDING values in epoch 2 (source ratio 0.09); C7c returns the JSON. **Quality scenario (v1.1):** with `--spike BOILER-01:500 --stuck TURBINE-01:900 --stop BOILER-01:1300`, C7d finds the spike, the frozen run (6 of 10 samples reached the database) and the silent BOILER-01 (POOR); see AC-20. With `--bad TURBINE-01:200` the sender flags 5 records BAD and C7d reports `SENSOR_BAD` at exactly those seq (AC-23).
+**Working scenario.** `run_demo --seed 42 --n 1500 --restart BOILER-01:750 --gaps`: C1 (TX gateway) takes the simulated SCADA values and signs 3 000 frames and BOILER-01 restarts (epoch 1 → 2); C2 distorts the stream; C3/C4/C6 store 2 719 records and reject one authentic epoch-1 frame as TOO_OLD; C7a reads the identifiers and that one TOO_OLD entry; for BOILER-01, C7b reports 68 LOST values in epoch 1 (`too_old_arrivals` 1), and 67 LOST and 4 PENDING values in epoch 2 (source ratio 0.09); C7c returns the JSON. **Quality scenario (v1.1):** with `--spike BOILER-01:500 --stuck TURBINE-01:900 --stop BOILER-01:1300`, C7d finds the spike, the frozen run (6 of 10 samples reached the database) and the silent BOILER-01 (POOR); see AC-20. With `--bad TURBINE-01:200` the sender flags 5 records BAD and C7d reports `SENSOR_BAD` at exactly those seq (AC-23).
 
 ### 5.2 Verification results
 
@@ -187,8 +189,7 @@ All checks: `python results/verify_ac.py` (Python 3.13.18; commit in `results/ac
 
 | AC | Actual result (short) | Status |
 |---|---|---|
-| AC-01…AC-04 | no gaps, 0/0/10, 0.0, tail_unknown; `[5,5]` LOST, 1/101, 0.009901; (a) LOST 1/0, (b) PENDING 0/1; `[0,2]` LOST, 3 | PASS |
-| AC-05…AC-07 | epoch 1 `[3,4]` LOST, epoch 2 none, 2/20, 0.1; (a) [2], total 1, expected 10, (b) [1, 2, 3], total 2^32 − 2, truncated; `[3,3]` LOST, too_old_arrivals 1 | PASS |
+| AC-01…AC-07 | every gap range, count, ratio, `missing_epochs` and `too_old_arrivals` exactly as expected (e.g. AC-02 `[5,5]` LOST, 1/101, 0.009901; AC-05 epoch 1 `[3,4]` LOST, 2/20) | PASS |
 | AC-08…AC-12 | (a) two ranges, both `suspicious`, < 1 s, (b) 4 096 / 4 097 → false / true; 100 listed of 2 000, truncated; 5 / 5 identical; five `GapInputError row #2`, W = 0 → `ValueError`; 200, 200, 404, 400 ×3, 405, tampered DB 500 | PASS |
 | AC-13 | plain run: BOILER-01 138 = 138, TURBINE-01 142 = 142; restart run: BOILER-01/1 68 = 68, BOILER-01/2 71 = 71, TURBINE-01 142 = 142; sets equal; undetectable tail 0; demo report 3.1 ms | PASS |
 | AC-14 | 193 PA1 tests passed; export `19b35d6b…665f6`; DB file unchanged | PASS |
@@ -228,7 +229,7 @@ A review against public standards and guidance (full text with sources in the pr
 
 </div>
 
-**Limitations kept out of scope** (the standards leave delivery to the product; each is recorded with its reference): no signed heartbeat, so silence and a cut link look the same; no redundancy, FEC or resend (the LOST list is the input for a manual resend); independent losses in the simulator (no bursts, no overloaded receiver); the PA1 receiver does not store the sender's time, so latency and clock checks would change PA1 (NFR-4); no spike, drift or cross-parameter checks; demo keys without rotation; stored rows not tamper-evident; API without authentication (loopback only).
+**Limitations kept out of scope** (the standards leave delivery to the product; each is recorded with its reference): no signed heartbeat, so silence and a cut link look the same; no redundancy, FEC or resend (the LOST list is the input for a manual resend); independent losses in the simulator (no bursts, no overloaded receiver); the PA1 receiver does not store the sender's time, so latency and clock checks would change PA1 (NFR-4); no spike, drift or cross-parameter checks; demo keys without rotation; stored rows not tamper-evident; API without authentication (loopback only); values altered inside the OT network before signing (e.g. a compromised SCADA) pass the signature and can only be caught by the plausibility checks.
 
 ## 7. Conclusions
 

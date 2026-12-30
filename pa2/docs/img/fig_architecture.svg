@@ -9,44 +9,54 @@
 <line x1="415" y1="8" x2="415" y2="652" stroke="#c62828" stroke-width="2.5" stroke-dasharray="10,7"/>
 <text x="422" y="92" font-size="13" text-anchor="start" fill="#c62828" font-weight="bold" font-style="normal">TB1</text>
 <text x="422" y="372" font-size="13" text-anchor="start" fill="#c62828" font-weight="bold" font-style="normal">TB2</text>
-<rect x="20" y="110" width="160" height="96" rx="8" fill="#fff" stroke="#333" stroke-width="1.5"/>
-<text x="100.0" y="140.5" font-size="13.5" text-anchor="middle" fill="#111" font-weight="bold" font-style="normal">Sender (TX)</text>
-<text x="100.0" y="160.5" font-size="11.5" text-anchor="middle" fill="#222" font-weight="normal" font-style="normal">C1 Packer</text>
-<text x="100.0" y="175.5" font-size="11.5" text-anchor="middle" fill="#222" font-weight="normal" font-style="normal">BOILER-01,</text>
-<text x="100.0" y="190.5" font-size="11.5" text-anchor="middle" fill="#222" font-weight="normal" font-style="normal">TURBINE-01</text>
-<rect x="225" y="110" width="170" height="96" rx="8" fill="#fff" stroke="#333" stroke-width="1.5"/>
-<text x="310.0" y="140.5" font-size="13.5" text-anchor="middle" fill="#111" font-weight="bold" font-style="normal">One-way channel</text>
-<text x="310.0" y="160.5" font-size="11.5" text-anchor="middle" fill="#222" font-weight="normal" font-style="normal">C2 ChannelSim (seed)</text>
-<text x="310.0" y="175.5" font-size="11.5" text-anchor="middle" fill="#222" font-weight="normal" font-style="normal">drop, corrupt, dup,</text>
-<text x="310.0" y="190.5" font-size="11.5" text-anchor="middle" fill="#222" font-weight="normal" font-style="normal">reorder, forge</text>
-<rect x="450" y="110" width="175" height="96" rx="8" fill="#fff" stroke="#333" stroke-width="1.5"/>
-<text x="537.5" y="140.5" font-size="13.5" text-anchor="middle" fill="#111" font-weight="bold" font-style="normal">C3 Verifier</text>
-<text x="537.5" y="160.5" font-size="11.5" text-anchor="middle" fill="#222" font-weight="normal" font-style="normal">rx_verify.verify()</text>
-<text x="537.5" y="175.5" font-size="11.5" text-anchor="middle" fill="#222" font-weight="normal" font-style="normal">structure, SHA-256,</text>
-<text x="537.5" y="190.5" font-size="11.5" text-anchor="middle" fill="#222" font-weight="normal" font-style="normal">Ed25519 signature</text>
-<rect x="675" y="110" width="185" height="96" rx="8" fill="#fff" stroke="#333" stroke-width="1.5"/>
-<text x="767.5" y="133.0" font-size="13.5" text-anchor="middle" fill="#111" font-weight="bold" font-style="normal">C4 Store + C6 Window</text>
-<text x="767.5" y="153.0" font-size="11.5" text-anchor="middle" fill="#222" font-weight="normal" font-style="normal">store.Store.apply()</text>
-<text x="767.5" y="168.0" font-size="11.5" text-anchor="middle" fill="#222" font-weight="normal" font-style="normal">replay window W = 64</text>
-<text x="767.5" y="183.0" font-size="11.5" text-anchor="middle" fill="#222" font-weight="normal" font-style="normal">FORWARD / DUPLICATE /</text>
-<text x="767.5" y="198.0" font-size="11.5" text-anchor="middle" fill="#222" font-weight="normal" font-style="normal">QUARANTINE + reason</text>
-<path d="M905,122 a105.0,12 0 0,0 210,0 v72 a105.0,12 0 0,1 -210,0 z" fill="#fff" stroke="#333" stroke-width="1.5"/>
+<rect x="15" y="110" width="175" height="104" rx="8" fill="#fff" stroke="#333" stroke-width="1.5"/>
+<text x="102.5" y="137.0" font-size="13.5" text-anchor="middle" fill="#111" font-weight="bold" font-style="normal">TX gateway (Sender)</text>
+<text x="102.5" y="157.0" font-size="11.5" text-anchor="middle" fill="#222" font-weight="normal" font-style="normal">edge of the OT network</text>
+<text x="102.5" y="172.0" font-size="11.5" text-anchor="middle" fill="#222" font-weight="normal" font-style="normal">C1 Packer: SHA-256,</text>
+<text x="102.5" y="187.0" font-size="11.5" text-anchor="middle" fill="#222" font-weight="normal" font-style="normal">Ed25519 signature</text>
+<text x="102.5" y="202.0" font-size="11.5" text-anchor="middle" fill="#222" font-weight="normal" font-style="normal">(private key stays here)</text>
+<rect x="232" y="110" width="163" height="104" rx="8" fill="#fff" stroke="#333" stroke-width="1.5"/>
+<text x="313.5" y="144.5" font-size="13.5" text-anchor="middle" fill="#111" font-weight="bold" font-style="normal">One-way channel</text>
+<text x="313.5" y="164.5" font-size="11.5" text-anchor="middle" fill="#222" font-weight="normal" font-style="normal">C2 ChannelSim (seed)</text>
+<text x="313.5" y="179.5" font-size="11.5" text-anchor="middle" fill="#222" font-weight="normal" font-style="normal">drop, corrupt, dup,</text>
+<text x="313.5" y="194.5" font-size="11.5" text-anchor="middle" fill="#222" font-weight="normal" font-style="normal">reorder, forge</text>
+<rect x="450" y="110" width="175" height="104" rx="8" fill="#fff" stroke="#333" stroke-width="1.5"/>
+<text x="537.5" y="137.0" font-size="13.5" text-anchor="middle" fill="#111" font-weight="bold" font-style="normal">C3 Verifier</text>
+<text x="537.5" y="157.0" font-size="11.5" text-anchor="middle" fill="#222" font-weight="normal" font-style="normal">rx_verify.verify()</text>
+<text x="537.5" y="172.0" font-size="11.5" text-anchor="middle" fill="#222" font-weight="normal" font-style="normal">structure, SHA-256,</text>
+<text x="537.5" y="187.0" font-size="11.5" text-anchor="middle" fill="#222" font-weight="normal" font-style="normal">Ed25519 with public</text>
+<text x="537.5" y="202.0" font-size="11.5" text-anchor="middle" fill="#222" font-weight="normal" font-style="normal">keys installed offline</text>
+<rect x="675" y="110" width="185" height="104" rx="8" fill="#fff" stroke="#333" stroke-width="1.5"/>
+<text x="767.5" y="137.0" font-size="13.5" text-anchor="middle" fill="#111" font-weight="bold" font-style="normal">C4 Store + C6 Window</text>
+<text x="767.5" y="157.0" font-size="11.5" text-anchor="middle" fill="#222" font-weight="normal" font-style="normal">store.Store.apply()</text>
+<text x="767.5" y="172.0" font-size="11.5" text-anchor="middle" fill="#222" font-weight="normal" font-style="normal">replay window W = 64</text>
+<text x="767.5" y="187.0" font-size="11.5" text-anchor="middle" fill="#222" font-weight="normal" font-style="normal">FORWARD / DUPLICATE /</text>
+<text x="767.5" y="202.0" font-size="11.5" text-anchor="middle" fill="#222" font-weight="normal" font-style="normal">QUARANTINE + reason</text>
+<path d="M905,122 a105.0,12 0 0,0 210,0 v80 a105.0,12 0 0,1 -210,0 z" fill="#fff" stroke="#333" stroke-width="1.5"/>
 <path d="M905,122 a105.0,12 0 0,1 210,0" fill="none" stroke="#333" stroke-width="1.5"/>
 <text x="1010.0" y="154" font-size="13.5" text-anchor="middle" fill="#111" font-weight="bold" font-style="normal">SQLite database</text>
 <text x="1010.0" y="172" font-size="11.5" text-anchor="middle" fill="#222" font-weight="normal" font-style="normal">records, decision_log</text>
 <text x="1010.0" y="187" font-size="11.5" text-anchor="middle" fill="#222" font-weight="normal" font-style="normal">(written only by C4)</text>
-<line x1="180" y1="158.0" x2="223" y2="158.0" stroke="#333" stroke-width="1.6" marker-end="url(#a)"/>
-<line x1="395" y1="158.0" x2="448" y2="158.0" stroke="#333" stroke-width="1.6" marker-end="url(#a)"/>
-<line x1="625" y1="158.0" x2="673" y2="158.0" stroke="#333" stroke-width="1.6" marker-end="url(#a)"/>
-<line x1="860" y1="158.0" x2="903" y2="158.0" stroke="#333" stroke-width="1.6" marker-end="url(#a)"/>
-<text x="200" y="82" font-size="11" text-anchor="middle" fill="#222" font-weight="normal" font-style="normal">signed frames</text>
-<text x="200" y="96" font-size="11" text-anchor="middle" fill="#222" font-weight="normal" font-style="normal">(src, epoch, seq)</text>
+<line x1="190" y1="162.0" x2="230" y2="162.0" stroke="#333" stroke-width="1.6" marker-end="url(#a)"/>
+<line x1="395" y1="162.0" x2="448" y2="162.0" stroke="#333" stroke-width="1.6" marker-end="url(#a)"/>
+<line x1="625" y1="162.0" x2="673" y2="162.0" stroke="#333" stroke-width="1.6" marker-end="url(#a)"/>
+<line x1="860" y1="162.0" x2="903" y2="162.0" stroke="#333" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="211" y="82" font-size="11" text-anchor="middle" fill="#222" font-weight="normal" font-style="normal">signed frames</text>
+<text x="211" y="96" font-size="11" text-anchor="middle" fill="#222" font-weight="normal" font-style="normal">(src, epoch, seq)</text>
 <text x="650" y="82" font-size="11" text-anchor="middle" fill="#222" font-weight="normal" font-style="normal">verified frame,</text>
 <text x="650" y="96" font-size="11" text-anchor="middle" fill="#222" font-weight="normal" font-style="normal">or QUARANTINE</text>
 <text x="882" y="82" font-size="11" text-anchor="middle" fill="#222" font-weight="normal" font-style="normal">record +</text>
 <text x="882" y="96" font-size="11" text-anchor="middle" fill="#222" font-weight="normal" font-style="normal">decision, reason</text>
-<text x="225" y="228" font-size="11" text-anchor="start" fill="#222" font-weight="normal" font-style="normal">raw frame bytes to C3</text>
-<text x="225" y="242" font-size="11" text-anchor="start" fill="#c62828" font-weight="normal" font-style="normal">(untrusted, crosses TB1)</text>
+<text x="232" y="236" font-size="11" text-anchor="start" fill="#222" font-weight="normal" font-style="normal">raw frame bytes to C3</text>
+<text x="232" y="250" font-size="11" text-anchor="start" fill="#c62828" font-weight="normal" font-style="normal">(untrusted, crosses TB1)</text>
+<rect x="15" y="262" width="175" height="74" rx="8" fill="#fffdf2" stroke="#9a7b00" stroke-width="1.4" stroke-dasharray="4,3"/>
+<text x="102" y="282" font-size="13" text-anchor="middle" fill="#111" font-weight="bold" font-style="normal">Plant (context)</text>
+<text x="102" y="298" font-size="11" text-anchor="middle" fill="#222" font-weight="normal" font-style="normal">PLC / RTU → SCADA,</text>
+<text x="102" y="312" font-size="11" text-anchor="middle" fill="#222" font-weight="normal" font-style="normal">historian; simulated</text>
+<text x="102" y="326" font-size="11" text-anchor="middle" fill="#222" font-weight="normal" font-style="normal">in run_demo (SIGNALS)</text>
+<line x1="102" y1="262" x2="102" y2="216" stroke="#333" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="110" y="236" font-size="11" text-anchor="start" fill="#222" font-weight="normal" font-style="normal">read (poll):</text>
+<text x="110" y="250" font-size="11" text-anchor="start" fill="#222" font-weight="normal" font-style="normal">OPC UA / IEC 104</text>
 <rect x="450" y="320" width="775" height="235" rx="12" fill="#eefaf5" stroke="#1b9e77" stroke-width="2" stroke-dasharray="9,6"/>
 <text x="465" y="343" font-size="13.5" text-anchor="start" fill="#1b9e77" font-weight="bold" font-style="normal">C7 Data Quality Analysis (PA2, ADR-001 option B, ADR-002)</text>
 <rect x="985" y="385" width="225" height="100" rx="8" fill="#fff" stroke="#1b9e77" stroke-width="1.5"/>
@@ -64,7 +74,7 @@
 <text x="557.5" y="437.5" font-size="11.5" text-anchor="middle" fill="#222" font-weight="normal" font-style="normal">api.route() → _gaps()</text>
 <text x="557.5" y="452.5" font-size="11.5" text-anchor="middle" fill="#222" font-weight="normal" font-style="normal">query validation,</text>
 <text x="557.5" y="467.5" font-size="11.5" text-anchor="middle" fill="#222" font-weight="normal" font-style="normal">source filter, JSON</text>
-<line x1="1087" y1="206" x2="1087" y2="383" stroke="#1b9e77" stroke-width="1.6" marker-end="url(#g)"/>
+<line x1="1087" y1="214" x2="1087" y2="383" stroke="#1b9e77" stroke-width="1.6" marker-end="url(#g)"/>
 <text x="1077" y="250" font-size="11" text-anchor="end" fill="#222" font-weight="normal" font-style="normal">SELECT, read only:</text>
 <text x="1077" y="265" font-size="11" text-anchor="end" fill="#222" font-weight="normal" font-style="normal">records: ids, received_at, payload</text>
 <text x="1077" y="280" font-size="11" text-anchor="end" fill="#222" font-weight="normal" font-style="normal">TOO_OLD with verified label</text>
@@ -97,12 +107,14 @@
 <text x="20" y="718" font-size="11.5" text-anchor="start" fill="#222" font-weight="normal" font-style="normal">T12 false sensor flag → C7d; T13 rejected frames blamed on a claimed source → C7a/C7d (counted by reason only).</text>
 <rect x="20" y="743" width="16" height="12" fill="#fff3f3" stroke="#c62828"/>
 <text x="42" y="754" font-size="11.5" text-anchor="start" fill="#222" font-weight="normal" font-style="normal">untrusted side</text>
-<rect x="160" y="743" width="16" height="12" fill="#f2f6fb" stroke="#2a5d8f"/>
-<text x="182" y="754" font-size="11.5" text-anchor="start" fill="#222" font-weight="normal" font-style="normal">receiver host: PA1 receive path, unchanged (NFR-4)</text>
-<rect x="510" y="743" width="16" height="12" fill="#eefaf5" stroke="#1b9e77"/>
-<text x="532" y="754" font-size="11.5" text-anchor="start" fill="#222" font-weight="normal" font-style="normal">C7, new in PA2</text>
-<line x1="650" y1="750" x2="690" y2="750" stroke="#c62828" stroke-width="2.5" stroke-dasharray="8,5"/>
-<text x="698" y="754" font-size="11.5" text-anchor="start" fill="#222" font-weight="normal" font-style="normal">trust boundary: everything crossing it is checked</text>
-<line x1="990" y1="750" x2="1030" y2="750" stroke="#555" stroke-width="1.6" stroke-dasharray="6,4"/>
-<text x="1038" y="754" font-size="11.5" text-anchor="start" fill="#222" font-weight="normal" font-style="normal">local call, no HTTP</text>
+<rect x="135" y="743" width="16" height="12" fill="#fffdf2" stroke="#9a7b00" stroke-dasharray="3,2"/>
+<text x="157" y="754" font-size="11.5" text-anchor="start" fill="#222" font-weight="normal" font-style="normal">plant context, simulated</text>
+<rect x="305" y="743" width="16" height="12" fill="#f2f6fb" stroke="#2a5d8f"/>
+<text x="327" y="754" font-size="11.5" text-anchor="start" fill="#222" font-weight="normal" font-style="normal">receiver host: PA1 path, unchanged</text>
+<rect x="535" y="743" width="16" height="12" fill="#eefaf5" stroke="#1b9e77"/>
+<text x="557" y="754" font-size="11.5" text-anchor="start" fill="#222" font-weight="normal" font-style="normal">C7, new in PA2</text>
+<line x1="660" y1="750" x2="700" y2="750" stroke="#c62828" stroke-width="2.5" stroke-dasharray="8,5"/>
+<text x="708" y="754" font-size="11.5" text-anchor="start" fill="#222" font-weight="normal" font-style="normal">trust boundary: everything crossing it is checked</text>
+<line x1="995" y1="750" x2="1035" y2="750" stroke="#555" stroke-width="1.6" stroke-dasharray="6,4"/>
+<text x="1043" y="754" font-size="11.5" text-anchor="start" fill="#222" font-weight="normal" font-style="normal">local call, no HTTP</text>
 </svg>
