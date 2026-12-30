@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="145" viewBox="0 0 1160 145" font-family="Helvetica, Arial, sans-serif">
+<defs><marker id="a" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 z" fill="#333"/></marker><marker id="g" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 z" fill="#1b9e77"/></marker><marker id="r" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 z" fill="#c62828"/></marker><marker id="b" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 z" fill="#2a5d8f"/></marker></defs>
+<rect width="1160" height="270" fill="#fff"/>
+<text x="10" y="24" font-size="12" text-anchor="start" fill="#111" font-weight="bold" font-style="normal">Все 5 кадров настоящие: C3 VERIFIED, C4 FORWARD. Проверка смысла (C7d) идёт уже по записанным данным:</text>
+<rect x="10" y="40" width="145" height="92" rx="8" fill="#eefaf3" stroke="#4a8a63" stroke-width="1.2"/>
+<text x="82" y="60" font-size="12" text-anchor="middle" fill="#111" font-weight="bold" font-style="normal">seq 0</text>
+<text x="82" y="80" font-size="14" text-anchor="middle" fill="#111" font-weight="bold" font-style="normal">540.1 °C</text>
+<text x="82" y="98" font-size="11" text-anchor="middle" fill="#555" font-weight="normal" font-style="normal">quality: —</text>
+<text x="82" y="120" font-size="11.5" text-anchor="middle" fill="#1b9e77" font-weight="bold" font-style="normal">в норме</text>
+<rect x="170" y="40" width="145" height="92" rx="8" fill="#eefaf3" stroke="#4a8a63" stroke-width="1.2"/>
+<text x="242" y="60" font-size="12" text-anchor="middle" fill="#111" font-weight="bold" font-style="normal">seq 1</text>
+<text x="242" y="80" font-size="14" text-anchor="middle" fill="#111" font-weight="bold" font-style="normal">540.3 °C</text>
+<text x="242" y="98" font-size="11" text-anchor="middle" fill="#555" font-weight="normal" font-style="normal">quality: —</text>
+<text x="242" y="120" font-size="11.5" text-anchor="middle" fill="#1b9e77" font-weight="bold" font-style="normal">в норме</text>
+<rect x="330" y="40" width="145" height="92" rx="8" fill="#fff1f1" stroke="#c62828" stroke-width="1.8"/>
+<text x="402" y="60" font-size="12" text-anchor="middle" fill="#111" font-weight="bold" font-style="normal">seq 2</text>
+<text x="402" y="80" font-size="14" text-anchor="middle" fill="#c62828" font-weight="bold" font-style="normal">900.0 °C</text>
+<text x="402" y="98" font-size="11" text-anchor="middle" fill="#555" font-weight="normal" font-style="normal">quality: —</text>
+<text x="402" y="120" font-size="11.5" text-anchor="middle" fill="#c62828" font-weight="bold" font-style="normal">OUT_OF_RANGE</text>
+<rect x="490" y="40" width="145" height="92" rx="8" fill="#eefaf3" stroke="#4a8a63" stroke-width="1.2"/>
+<text x="562" y="60" font-size="12" text-anchor="middle" fill="#111" font-weight="bold" font-style="normal">seq 3</text>
+<text x="562" y="80" font-size="14" text-anchor="middle" fill="#111" font-weight="bold" font-style="normal">540.2 °C</text>
+<text x="562" y="98" font-size="11" text-anchor="middle" fill="#555" font-weight="normal" font-style="normal">quality: —</text>
+<text x="562" y="120" font-size="11.5" text-anchor="middle" fill="#1b9e77" font-weight="bold" font-style="normal">в норме</text>
+<rect x="650" y="40" width="145" height="92" rx="8" fill="#fff1f1" stroke="#c62828" stroke-width="1.8"/>
+<text x="722" y="60" font-size="12" text-anchor="middle" fill="#111" font-weight="bold" font-style="normal">seq 4</text>
+<text x="722" y="80" font-size="14" text-anchor="middle" fill="#111" font-weight="bold" font-style="normal">540.4 °C</text>
+<text x="722" y="98" font-size="11" text-anchor="middle" fill="#c62828" font-weight="normal" font-style="normal">quality: BAD</text>
+<text x="722" y="120" font-size="11.5" text-anchor="middle" fill="#c62828" font-weight="bold" font-style="normal">SENSOR_BAD</text>
+<rect x="830" y="40" width="320" height="92" rx="8" fill="#fff" stroke="#c62828" stroke-width="2"/>
+<text x="990" y="62" font-size="13" text-anchor="middle" fill="#c62828" font-weight="bold" font-style="normal">Вердикт BOILER-01: POOR</text>
+<text x="990" y="84" font-size="11" text-anchor="middle" fill="#222" font-weight="normal" font-style="normal">причины: IMPLAUSIBLE_HIGH, SENSOR_BAD_HIGH</text>
+<text x="990" y="104" font-size="11" text-anchor="middle" fill="#222" font-weight="normal" font-style="normal">у каждого признака 1 из 5 = 20 %,</text>
+<text x="990" y="120" font-size="11" text-anchor="middle" fill="#222" font-weight="normal" font-style="normal">выше порога 1 % → POOR</text>
+</svg>

@@ -14,7 +14,7 @@
 
 ## 1. Project and Module Description
 
-**Project objective (from PA1).** A receiver at the end of a one-way channel (data diode) verifies signed telemetry frames of simulated plant components (`BOILER-01`, `TURBINE-01`), removes duplicates with a bounded replay window (W = 64) and stores verified records with provenance. The channel can lose, duplicate, reorder, corrupt and forge frames; there is no retransmission and no feedback to the sender. **Where the data comes from (Fig. 1).** In a plant, controllers (PLC/RTU) feed SCADA and the historian; a TX gateway at the edge of the OT network reads (polls) the values, hashes and signs each record with a private key that never leaves it. The receiver checks the signature with public keys installed offline, so a frame changed or replaced after signing is rejected. In the project the plant and SCADA are simulated by seeded signals (`run_demo`).
+**Project objective (from PA1).** A receiver at the end of a one-way channel (data diode) verifies signed telemetry frames of simulated plant components (`BOILER-01`, `TURBINE-01`), removes duplicates with a bounded replay window (W = 64) and stores verified records with provenance. The channel can lose, duplicate, reorder, corrupt and forge frames; there is no retransmission and no feedback to the sender. **Where the data comes from (Fig. 1).** In a plant, controllers (PLC/RTU) feed SCADA and the historian; a TX gateway at the edge of the OT network reads (polls) the values, hashes and signs each record with a private key that never leaves it. The hash and the signature travel inside the frame; the receiver recomputes the hash and checks the signature with public keys installed offline, so a frame changed or replaced after signing is rejected (Fig. 2, Appendix B). In the project the plant and SCADA are simulated by seeded signals (`run_demo`).
 
 **Observation from PA1 that defines the module.** In the seeded PA1 demo (seed 42, 1 500 records per source) the sender produced 3 000 frames and the receiver stored 2 720 records (FORWARD 2 720, DUPLICATE 265, QUARANTINE 316). The receiver reports how many frames it accepted and rejected, but not **which** records never arrived: the send log shows 280 missing (155 dropped, 125 corrupted without a clean copy; `results/observation.py`). With no back channel, only the receiver can tell the operator which data must be recovered by other means and whether a gap is final.
 
@@ -141,7 +141,7 @@ ADR: `docs/adr/ADR-001-gap-accounting-architecture.md`. **Context:** the data pa
 
 <div class="figland">
 
-<figure><img src="img/fig_architecture.svg" alt="Architecture"><figcaption>Fig. 1. Data source (plant and SCADA, simulated), TX gateway where frames are signed, recipients, components, labelled data flows and trust boundaries TB1 (channel → verifier) and TB2 (operator network → API). Green: C7 (PA2; C7d quality since v1.1). Blue: PA1 receive path, unchanged. Grey dashed: local CLI on the receiver host that calls C7a and C7b without HTTP (it does not cross TB2). Threats T1–T13 are listed under the diagram.</figcaption></figure>
+<figure><img src="img/fig_architecture.svg" alt="Architecture"><figcaption>Fig. 1. Data source (plant and SCADA, simulated), TX gateway where frames are signed, recipients, components, labelled data flows and trust boundaries TB1 (channel → verifier) and TB2 (operator network → API). Green: C7 (PA2; C7d quality since v1.1). Blue: PA1 receive path, unchanged. Grey dashed: local CLI on the receiver host that calls C7a and C7b without HTTP (it does not cross TB2). Receiver = the whole receiver host, C3 is its entry; signing and checks: Fig. 2 (Appendix B).</figcaption></figure>
 
 </div>
 
@@ -263,3 +263,10 @@ DEVLOG_ROWS
 </div>
 </div>
 
+<div class="figland">
+
+## Appendix B. Where a Frame Is Signed and How It Is Checked
+
+<figure><img src="img/fig_signing.svg" alt="Signing and verification"><figcaption>Fig. 2. The TX gateway reads the value from SCADA, computes SHA-256 of the payload and signs header + SHA-256 + payload with its private key; the frame carries data, hash and signature together. The receiver's entry C3 checks in order structure, recomputed hash, known source key (installed offline) and signature; the first failure quarantines the frame with its reason, otherwise C4 and the replay window decide FORWARD, DUPLICATE, CONFLICT or TOO_OLD. Values are from a real run (scenario 1 in <code>docs/scenarios/</code>, where all 12 frame scenarios are shown).</figcaption></figure>
+
+</div>

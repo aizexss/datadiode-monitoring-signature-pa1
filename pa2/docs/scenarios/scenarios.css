@@ -1,0 +1,6 @@
+@page { size: A4 landscape; margin: 11mm 12mm; }
+body { font-size: 10pt; }
+figure { margin: 4px 0 4px 0; page-break-inside: avoid; }
+figure img { width: 100%; }
+h2 { page-break-after: avoid; margin-top: 12px; }
+header h1.title { font-size: 15pt; }

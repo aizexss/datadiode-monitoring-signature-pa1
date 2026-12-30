@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="150" viewBox="0 0 1160 150" font-family="Helvetica, Arial, sans-serif">
+<defs><marker id="a" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 z" fill="#333"/></marker><marker id="g" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 z" fill="#1b9e77"/></marker><marker id="r" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 z" fill="#c62828"/></marker><marker id="b" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 z" fill="#2a5d8f"/></marker></defs>
+<rect width="1160" height="300" fill="#fff"/>
+<text x="10" y="24" font-size="12" text-anchor="start" fill="#111" font-weight="bold" font-style="normal">Время приёма (received_at) по порядку кадров на приёмнике, 0 … 219; «сейчас» = 219 (последний принятый кадр):</text>
+<text x="10" y="64" font-size="12" text-anchor="start" fill="#111" font-weight="bold" font-style="normal">BOILER-01</text>
+<rect x="120" y="50" width="152" height="20" rx="3" fill="#b7e1c7" stroke="#4a8a63" stroke-width="0.8"/>
+<rect x="272" y="50" width="724" height="20" rx="3" fill="#fff1f1" stroke="#c62828" stroke-width="1.2" stroke-dasharray="6,4"/>
+<text x="634.0" y="65" font-size="11" text-anchor="middle" fill="#c62828" font-weight="bold" font-style="normal">тишина 181 &gt; stale_after 100 → STALE</text>
+<text x="1008" y="65" font-size="13" text-anchor="start" fill="#c62828" font-weight="bold" font-style="normal">POOR</text>
+<text x="10" y="114" font-size="12" text-anchor="start" fill="#111" font-weight="bold" font-style="normal">TURBINE-01</text>
+<rect x="120" y="100" width="876" height="20" rx="3" fill="#b7e1c7" stroke="#4a8a63" stroke-width="0.8"/>
+<text x="1008" y="115" font-size="13" text-anchor="start" fill="#1b9e77" font-weight="bold" font-style="normal">GOOD</text>
+<line x1="996" y1="40" x2="996" y2="126" stroke="#2a5d8f" stroke-width="1.2"/>
+<text x="996" y="140" font-size="10.5" text-anchor="middle" fill="#2a5d8f" font-weight="normal" font-style="normal">сейчас = 219</text>
+</svg>

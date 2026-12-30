@@ -1,0 +1,322 @@
+[
+ {
+  "id": 1,
+  "name": "normal",
+  "frame": {
+   "bytes": 215,
+   "verdict_c3": "VERIFIED",
+   "reason": null,
+   "stored": "FORWARD",
+   "source": "BOILER-01",
+   "epoch": 1,
+   "seq": 0,
+   "payload": "{\"component\":\"BOILER-01\",\"parameter\":\"steam_temperature\",\"value\":540.2,\"unit\":\"C\"}",
+   "hash_in_frame": "bea909cb24c96eda",
+   "hash_recomputed": "bea909cb24c96eda",
+   "signature": "ebe7833525e28f2b",
+   "key_known": true,
+   "signature_ok": true
+  },
+  "gaps": {
+   "highest_seq": 0,
+   "lost": 0,
+   "pending": 0,
+   "too_old_arrivals": 0,
+   "gaps": []
+  }
+ },
+ {
+  "id": 2,
+  "name": "corrupted",
+  "changed": "540.2 → 549.2 (one byte)",
+  "frame": {
+   "bytes": 215,
+   "verdict_c3": "QUARANTINE",
+   "reason": "HASH_MISMATCH",
+   "stored": "QUARANTINE",
+   "source": "BOILER-01",
+   "epoch": 1,
+   "seq": 0,
+   "payload": "{\"component\":\"BOILER-01\",\"parameter\":\"steam_temperature\",\"value\":549.2,\"unit\":\"C\"}",
+   "hash_in_frame": "bea909cb24c96eda",
+   "hash_recomputed": "9070b90f65344476",
+   "signature": "ebe7833525e28f2b",
+   "key_known": true
+  }
+ },
+ {
+  "id": 3,
+  "name": "substituted",
+  "changed": "540.2 → 580.0, hash recomputed",
+  "frame": {
+   "bytes": 215,
+   "verdict_c3": "QUARANTINE",
+   "reason": "BAD_SIGNATURE",
+   "stored": "QUARANTINE",
+   "source": "BOILER-01",
+   "epoch": 1,
+   "seq": 0,
+   "payload": "{\"component\":\"BOILER-01\",\"parameter\":\"steam_temperature\",\"value\":580.0,\"unit\":\"C\"}",
+   "hash_in_frame": "58f5f57213be1f21",
+   "hash_recomputed": "58f5f57213be1f21",
+   "signature": "ebe7833525e28f2b",
+   "key_known": true,
+   "signature_ok": false
+  }
+ },
+ {
+  "id": 4,
+  "name": "foreign_key",
+  "frame": {
+   "bytes": 215,
+   "verdict_c3": "QUARANTINE",
+   "reason": "BAD_SIGNATURE",
+   "stored": "QUARANTINE",
+   "source": "BOILER-01",
+   "epoch": 1,
+   "seq": 0,
+   "payload": "{\"component\":\"BOILER-01\",\"parameter\":\"steam_temperature\",\"value\":540.2,\"unit\":\"C\"}",
+   "hash_in_frame": "bea909cb24c96eda",
+   "hash_recomputed": "bea909cb24c96eda",
+   "signature": "1e24ad736a21e885",
+   "key_known": true,
+   "signature_ok": false
+  }
+ },
+ {
+  "id": 5,
+  "name": "unknown_source",
+  "frame": {
+   "bytes": 215,
+   "verdict_c3": "QUARANTINE",
+   "reason": "UNKNOWN_SOURCE",
+   "stored": "QUARANTINE",
+   "source": "BOILER-99",
+   "epoch": 1,
+   "seq": 0,
+   "payload": "{\"component\":\"BOILER-01\",\"parameter\":\"steam_temperature\",\"value\":540.2,\"unit\":\"C\"}",
+   "hash_in_frame": "bea909cb24c96eda",
+   "hash_recomputed": "bea909cb24c96eda",
+   "signature": "731657cddce832fd",
+   "key_known": false
+  }
+ },
+ {
+  "id": 6,
+  "name": "malformed",
+  "changed": "215 → 60 bytes",
+  "frame": {
+   "bytes": 60,
+   "verdict_c3": "QUARANTINE",
+   "reason": "MALFORMED",
+   "stored": "QUARANTINE"
+  }
+ },
+ {
+  "id": 7,
+  "name": "duplicate",
+  "first": {
+   "bytes": 215,
+   "verdict_c3": "VERIFIED",
+   "reason": null,
+   "stored": "FORWARD",
+   "source": "BOILER-01",
+   "epoch": 1,
+   "seq": 0,
+   "payload": "{\"component\":\"BOILER-01\",\"parameter\":\"steam_temperature\",\"value\":540.2,\"unit\":\"C\"}",
+   "hash_in_frame": "bea909cb24c96eda",
+   "hash_recomputed": "bea909cb24c96eda",
+   "signature": "ebe7833525e28f2b",
+   "key_known": true,
+   "signature_ok": true
+  },
+  "frame": {
+   "bytes": 215,
+   "verdict_c3": "VERIFIED",
+   "reason": null,
+   "stored": "DUPLICATE",
+   "source": "BOILER-01",
+   "epoch": 1,
+   "seq": 0,
+   "payload": "{\"component\":\"BOILER-01\",\"parameter\":\"steam_temperature\",\"value\":540.2,\"unit\":\"C\"}",
+   "hash_in_frame": "bea909cb24c96eda",
+   "hash_recomputed": "bea909cb24c96eda",
+   "signature": "ebe7833525e28f2b",
+   "key_known": true,
+   "signature_ok": true
+  },
+  "reason_store": {
+   "SAME_ID_SAME_HASH": 1
+  }
+ },
+ {
+  "id": 8,
+  "name": "late_in_window",
+  "frame": {
+   "bytes": 215,
+   "verdict_c3": "VERIFIED",
+   "reason": null,
+   "stored": "FORWARD",
+   "source": "BOILER-01",
+   "epoch": 1,
+   "seq": 5,
+   "payload": "{\"component\":\"BOILER-01\",\"parameter\":\"steam_temperature\",\"value\":540.5,\"unit\":\"C\"}",
+   "hash_in_frame": "5c872ddbbe1fcf9e",
+   "hash_recomputed": "5c872ddbbe1fcf9e",
+   "signature": "f84b62c0f6f59703",
+   "key_known": true,
+   "signature_ok": true
+  },
+  "before": {
+   "highest_seq": 20,
+   "lost": 0,
+   "pending": 1,
+   "too_old_arrivals": 0,
+   "gaps": [
+    [
+     5,
+     5,
+     "PENDING"
+    ]
+   ]
+  },
+  "after": {
+   "highest_seq": 20,
+   "lost": 0,
+   "pending": 0,
+   "too_old_arrivals": 0,
+   "gaps": []
+  }
+ },
+ {
+  "id": 9,
+  "name": "too_old",
+  "frame": {
+   "bytes": 216,
+   "verdict_c3": "VERIFIED",
+   "reason": null,
+   "stored": "QUARANTINE",
+   "source": "BOILER-01",
+   "epoch": 1,
+   "seq": 2,
+   "payload": "{\"component\":\"BOILER-01\",\"parameter\":\"steam_temperature\",\"value\":540.02,\"unit\":\"C\"}",
+   "hash_in_frame": "16c8c112e7fe54b5",
+   "hash_recomputed": "16c8c112e7fe54b5",
+   "signature": "a423ddc9e30e238a",
+   "key_known": true,
+   "signature_ok": true
+  },
+  "before": {
+   "highest_seq": 80,
+   "lost": 1,
+   "pending": 0,
+   "too_old_arrivals": 0,
+   "gaps": [
+    [
+     2,
+     2,
+     "LOST"
+    ]
+   ]
+  },
+  "after": {
+   "highest_seq": 80,
+   "lost": 1,
+   "pending": 0,
+   "too_old_arrivals": 1,
+   "gaps": [
+    [
+     2,
+     2,
+     "LOST"
+    ]
+   ]
+  }
+ },
+ {
+  "id": 10,
+  "name": "lost",
+  "at_73": {
+   "highest_seq": 73,
+   "lost": 0,
+   "pending": 1,
+   "too_old_arrivals": 0,
+   "gaps": [
+    [
+     10,
+     10,
+     "PENDING"
+    ]
+   ]
+  },
+  "at_74": {
+   "highest_seq": 74,
+   "lost": 1,
+   "pending": 0,
+   "too_old_arrivals": 0,
+   "gaps": [
+    [
+     10,
+     10,
+     "LOST"
+    ]
+   ]
+  }
+ },
+ {
+  "id": 11,
+  "name": "implausible",
+  "stored_900": "FORWARD",
+  "frame": {
+   "bytes": 231,
+   "verdict_c3": "VERIFIED",
+   "reason": null,
+   "stored": "FORWARD",
+   "source": "BOILER-01",
+   "epoch": 1,
+   "seq": 4,
+   "payload": "{\"component\":\"BOILER-01\",\"parameter\":\"steam_temperature\",\"value\":540.4,\"unit\":\"C\",\"quality\":\"BAD\"}",
+   "hash_in_frame": "1924d13e5e6c6958",
+   "hash_recomputed": "1924d13e5e6c6958",
+   "signature": "21e0d4769a3bc7a9",
+   "key_known": true,
+   "signature_ok": true
+  },
+  "findings": [
+   [
+    "OUT_OF_RANGE",
+    2,
+    900.0
+   ],
+   [
+    "SENSOR_BAD",
+    4,
+    540.4
+   ]
+  ],
+  "verdict": "POOR",
+  "reasons": [
+   "IMPLAUSIBLE_HIGH",
+   "SENSOR_BAD_HIGH"
+  ]
+ },
+ {
+  "id": 12,
+  "name": "silent_source",
+  "boiler": {
+   "silence": 181,
+   "stale": true,
+   "verdict": "POOR"
+  },
+  "turbine": {
+   "silence": 0,
+   "stale": false,
+   "verdict": "GOOD"
+  },
+  "whole_channel_silent_default_now": "now = latest receive time: nobody looks stale",
+  "whole_channel_silent_now_given": {
+   "BOILER-01": true,
+   "TURBINE-01": true
+  }
+ }
+]
