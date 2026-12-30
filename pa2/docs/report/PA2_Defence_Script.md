@@ -15,6 +15,8 @@ Prepare before the defence (in `pa2/`): `pip install -r requirements.txt`; open 
   more than 16 behind the top (the reorder bound), but *pending* if it means “the window can still accept it” (W = 64).
 - Clarified FR-2: PENDING while `seq > H − W`, LOST when `seq ≤ H − W` or in an older epoch. Show AC-03: 0..9, 11..74 → LOST;
   0..9, 11..73 → PENDING. One value of H changes the expected result.
+- Why W = 64: the RFC 4303 default replay window (minimum 32); the channel delays a frame by at most 16 positions, so a late
+  frame is still inside the window and is shown PENDING, not LOST.
 
 ## 3. Two architecture options (1.5 min)
 - A: tracker inside `Store.apply()` (real-time, but changes the verified receive path and needs its own state file).
@@ -23,10 +25,13 @@ Prepare before the defence (in `pa2/`): `pip install -r requirements.txt`; open 
 - A becomes better with retention (deleted records would look missing), very large DBs, or alarm requirements.
 
 ## 4. Trace input → output on the diagram and in code; one threat (2 min)
-- TB1: raw UDP bytes → `rx_verify.verify()` → `Store.apply()` + `ReplayWindow` → `records`, `decision_log`.
+- Source (left of TB1, simulated in the demo): PLC/RTU → SCADA / historian; the TX gateway (C1) at the edge of the OT network
+  reads the values, computes SHA-256 and signs each frame with its private key (the key never leaves the gateway).
+- TB1: raw frame bytes → `rx_verify.verify()` (hash and signature checked with public keys installed offline) →
+  `Store.apply()` + `ReplayWindow` → `records`, `decision_log`.
 - C7a `gap_reader.read_snapshot()` (SQLite `mode=ro`) → C7b `gap_analyzer.analyze()` (`_missing_ranges`, `_split` at H − W)
   → C7c `api._gaps()` → operator (TB2).
-- Threat T1 (T1–T8 in `docs/threat_model.md`): a forged frame with seq 2^64 − 1 would create a false gap of 2^64. Control: C7a uses only stored (verified)
+- Threat T1 (T1–T13 in `docs/threat_model.md`): a forged frame with seq 2^64 − 1 would create a false gap of 2^64. Control: C7a uses only stored (verified)
   records and TOO_OLD entries with the verified label. Show `python -m pytest tests/pa2 -k t1 -v` (two tests: forged huge-seq frame; unverified TOO_OLD label ignored). This control goes to PA5.
 
 ## 5. Live run and comparison with a Week 3 criterion (2 min)
@@ -63,3 +68,8 @@ python -m owtel.run_demo --seed 42 --n 1500 --db runs/restart.db --restart BOILE
    step per elapsed period, flat line with tolerance, two range levels; every threshold is justified in ADR-002 and every
    code mapped in `docs/quality_mapping.md`. Delivery (heartbeat, FEC, resend) is left to the product by the standards and is
    listed as a limitation.
+9. *With what does the receiver compare the hash and signature?* Not with an original file: it checks the signature with the
+   TX gateway's public key, installed in advance. Only the holder of the private key can make a valid signature, and the hash
+   is inside the signed data, so a frame changed or replaced after signing is quarantined (HASH_MISMATCH, BAD_SIGNATURE,
+   UNKNOWN_SOURCE). Data altered before signing (a compromised SCADA or a stolen key) passes; this is outside C7, listed as a
+   limitation, and only partly caught by the plausibility checks.
