@@ -2,7 +2,7 @@
 <defs><marker id="a" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 z" fill="#333"/></marker><marker id="g" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 z" fill="#1b9e77"/></marker><marker id="r" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 z" fill="#c62828"/></marker><marker id="b" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 z" fill="#2a5d8f"/></marker></defs>
 <rect width="1240" height="700" fill="#fff"/>
 <rect x="0" y="0" width="540" height="640" fill="#fff3f3"/>
-<rect x="540" y="0" width="70" height="640" fill="#eceff3"/>
+<rect x="540" y="0" width="70" height="400" fill="#eceff3"/>
 <rect x="610" y="0" width="630" height="640" fill="#f2f6fb"/>
 <text x="14" y="26" font-size="15" text-anchor="start" fill="#c62828" font-weight="bold" font-style="normal">OT-СЕТЬ (сторона завода)</text>
 <text x="14" y="44" font-size="11.5" text-anchor="start" fill="#c62828" font-weight="normal" font-style="normal">данные считываются из SCADA и подписываются здесь</text>
@@ -58,7 +58,7 @@
 <text x="658" y="133" font-size="11.5" text-anchor="start" fill="#111" font-weight="bold" font-style="normal">1  Структура читается?</text>
 <text x="658" y="150" font-size="10.5" text-anchor="start" fill="#444" font-weight="normal" font-style="normal">(magic, версия, длины)</text>
 <line x1="994" y1="137" x2="1038" y2="137" stroke="#c62828" stroke-width="1.6" marker-end="url(#r)"/>
-<text x="1022" y="132" font-size="10.5" text-anchor="middle" fill="#c62828" font-weight="normal" font-style="normal">нет</text>
+<text x="1022" y="128" font-size="10.5" text-anchor="middle" fill="#c62828" font-weight="normal" font-style="normal">нет</text>
 <rect x="1040" y="122" width="180" height="30" rx="5" fill="#fff1f1" stroke="#c62828" stroke-width="1.2"/>
 <text x="1130" y="142" font-size="12" text-anchor="middle" fill="#c62828" font-weight="bold" font-style="normal">MALFORMED</text>
 <line x1="676" y1="160" x2="676" y2="174" stroke="#1b9e77" stroke-width="1.4" marker-end="url(#g)"/>
@@ -67,16 +67,16 @@
 <text x="658" y="195" font-size="11.5" text-anchor="start" fill="#111" font-weight="bold" font-style="normal">2  SHA-256(payload), посчитанный здесь = поле SHA-256?</text>
 <text x="658" y="212" font-size="10.5" text-anchor="start" fill="#444" font-weight="normal" font-style="normal">(здесь: bea909cb24c96eda… = bea909cb24c96eda…)</text>
 <line x1="994" y1="199" x2="1038" y2="199" stroke="#c62828" stroke-width="1.6" marker-end="url(#r)"/>
-<text x="1022" y="194" font-size="10.5" text-anchor="middle" fill="#c62828" font-weight="normal" font-style="normal">нет</text>
+<text x="1022" y="190" font-size="10.5" text-anchor="middle" fill="#c62828" font-weight="normal" font-style="normal">нет</text>
 <rect x="1040" y="184" width="180" height="30" rx="5" fill="#fff1f1" stroke="#c62828" stroke-width="1.2"/>
 <text x="1130" y="204" font-size="12" text-anchor="middle" fill="#c62828" font-weight="bold" font-style="normal">HASH_MISMATCH</text>
 <line x1="676" y1="222" x2="676" y2="236" stroke="#1b9e77" stroke-width="1.4" marker-end="url(#g)"/>
 <text x="684" y="233" font-size="10" text-anchor="start" fill="#1b9e77" font-weight="normal" font-style="normal">да</text>
 <rect x="648" y="238" width="346" height="46" rx="6" fill="#f7f9fc" stroke="#888" stroke-width="1"/>
 <text x="658" y="257" font-size="11.5" text-anchor="start" fill="#111" font-weight="bold" font-style="normal">3  Открытый ключ этого источника есть в списке?</text>
-<text x="658" y="274" font-size="10.5" text-anchor="start" fill="#444" font-weight="normal" font-style="normal">(список установлен офлайн: BOILER-01, TURBINE-01)</text>
+<text x="658" y="274" font-size="10.5" text-anchor="start" fill="#444" font-weight="normal" font-style="normal">(список ключей внизу, установлен офлайн)</text>
 <line x1="994" y1="261" x2="1038" y2="261" stroke="#c62828" stroke-width="1.6" marker-end="url(#r)"/>
-<text x="1022" y="256" font-size="10.5" text-anchor="middle" fill="#c62828" font-weight="normal" font-style="normal">нет</text>
+<text x="1022" y="252" font-size="10.5" text-anchor="middle" fill="#c62828" font-weight="normal" font-style="normal">нет</text>
 <rect x="1040" y="246" width="180" height="30" rx="5" fill="#fff1f1" stroke="#c62828" stroke-width="1.2"/>
 <text x="1130" y="266" font-size="12" text-anchor="middle" fill="#c62828" font-weight="bold" font-style="normal">UNKNOWN_SOURCE</text>
 <line x1="676" y1="284" x2="676" y2="298" stroke="#1b9e77" stroke-width="1.4" marker-end="url(#g)"/>
@@ -85,7 +85,7 @@
 <text x="658" y="319" font-size="11.5" text-anchor="start" fill="#111" font-weight="bold" font-style="normal">4  Подпись верна для заголовка + SHA-256 + payload?</text>
 <text x="658" y="336" font-size="10.5" text-anchor="start" fill="#444" font-weight="normal" font-style="normal">(верную подпись делает только закрытый ключ)</text>
 <line x1="994" y1="323" x2="1038" y2="323" stroke="#c62828" stroke-width="1.6" marker-end="url(#r)"/>
-<text x="1022" y="318" font-size="10.5" text-anchor="middle" fill="#c62828" font-weight="normal" font-style="normal">нет</text>
+<text x="1022" y="314" font-size="10.5" text-anchor="middle" fill="#c62828" font-weight="normal" font-style="normal">нет</text>
 <rect x="1040" y="308" width="180" height="30" rx="5" fill="#fff1f1" stroke="#c62828" stroke-width="1.2"/>
 <text x="1130" y="328" font-size="12" text-anchor="middle" fill="#c62828" font-weight="bold" font-style="normal">BAD_SIGNATURE</text>
 <line x1="676" y1="346" x2="676" y2="428" stroke="#1b9e77" stroke-width="1.6" marker-end="url(#g)"/>
@@ -113,8 +113,11 @@
 <text x="30" y="506" font-size="11.5" text-anchor="start" fill="#222" font-weight="normal" font-style="normal">    администратор, не через диод</text>
 <text x="30" y="526" font-size="11.5" text-anchor="start" fill="#222" font-weight="normal" font-style="normal">3  приёмник хранит: источник → открытый ключ</text>
 <text x="30" y="546" font-size="10.5" text-anchor="start" fill="#555" font-weight="normal" font-style="italic">(в прототипе ключи из seed 42, run_demo)</text>
-<path d="M525,445 H596 V261 H646" fill="none" stroke="#2a5d8f" stroke-width="1.5" stroke-dasharray="6,4" marker-end="url(#b)"/>
-<text x="520" y="412" font-size="10.5" text-anchor="end" fill="#2a5d8f" font-weight="bold" font-style="normal">открытый ключ, установлен офлайн</text>
+<rect x="636" y="590" width="370" height="40" rx="6" fill="#fff" stroke="#2a5d8f" stroke-width="1.4"/>
+<text x="821.0" y="607" font-size="11.5" text-anchor="middle" fill="#2a5d8f" font-weight="bold" font-style="normal">список ключей приёмника (для проверок 3 и 4)</text>
+<text x="821.0" y="622" font-size="10.5" text-anchor="middle" fill="#222" font-weight="normal" font-style="normal">BOILER-01 → открытый ключ, TURBINE-01 → открытый ключ</text>
+<path d="M270,570 V610 H634" fill="none" stroke="#2a5d8f" stroke-width="1.5" stroke-dasharray="6,4" marker-end="url(#b)"/>
+<text x="285" y="600" font-size="10.5" text-anchor="start" fill="#2a5d8f" font-weight="bold" font-style="normal">вручную, администратором (не через диод)</text>
 <text x="14" y="666" font-size="12" text-anchor="start" fill="#111" font-weight="normal" font-style="normal">C3 никуда не обращается: он сравнивает две вещи из одного кадра, SHA-256, который посчитал сам,</text>
 <text x="14" y="684" font-size="12" text-anchor="start" fill="#111" font-weight="normal" font-style="normal">и SHA-256, за который ручается подпись. Заранее известен только открытый ключ (как образец печати).</text>
 </svg>

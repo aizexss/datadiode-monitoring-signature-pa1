@@ -38,7 +38,7 @@ T = {
           ("2  SHA-256(payload) computed here = SHA-256 field?", "HASH_MISMATCH"),
           ("3  Public key for this source in the list?", "UNKNOWN_SOURCE"),
           ("4  Signature valid for header + SHA-256 + payload?", "BAD_SIGNATURE")],
-  check_sub=["(magic, version, lengths)", f"(here: {HASH}… = {HASH}…)", "(list installed offline: BOILER-01, TURBINE-01)", "(only the private key can make a valid one)"],
+  check_sub=["(magic, version, lengths)", f"(here: {HASH}… = {HASH}…)", "(key list at the bottom, installed offline)", "(only the private key can make a valid one)"],
   yes="yes", no="no",
   q="QUARANTINE", q2="kept with the reason, never forwarded",
   ver="VERIFIED",
@@ -54,7 +54,8 @@ T = {
          "    by the administrator, not through the diode",
          "3  the receiver keeps: source → public key",
          "(prototype: keys derived from seed 42, run_demo)"],
-  key_arrow="public key, installed offline",
+  key_arrow="manually, by the administrator (not through the diode)",
+  keylist="receiver key list (used by checks 3 and 4)", keylist2="BOILER-01 → public key, TURBINE-01 → public key",
   foot1="C3 opens nothing and asks nobody: it compares two things from the same frame, the SHA-256 it computes itself",
   foot2="and the SHA-256 the signature vouches for. Only the public key is known in advance (like a sample of a seal).",
  ),
@@ -82,7 +83,7 @@ T = {
           ("2  SHA-256(payload), посчитанный здесь = поле SHA-256?", "HASH_MISMATCH"),
           ("3  Открытый ключ этого источника есть в списке?", "UNKNOWN_SOURCE"),
           ("4  Подпись верна для заголовка + SHA-256 + payload?", "BAD_SIGNATURE")],
-  check_sub=["(magic, версия, длины)", f"(здесь: {HASH}… = {HASH}…)", "(список установлен офлайн: BOILER-01, TURBINE-01)", "(верную подпись делает только закрытый ключ)"],
+  check_sub=["(magic, версия, длины)", f"(здесь: {HASH}… = {HASH}…)", "(список ключей внизу, установлен офлайн)", "(верную подпись делает только закрытый ключ)"],
   yes="да", no="нет",
   q="КАРАНТИН", q2="хранится с причиной, дальше не идёт",
   ver="VERIFIED",
@@ -98,7 +99,8 @@ T = {
          "    администратор, не через диод",
          "3  приёмник хранит: источник → открытый ключ",
          "(в прототипе ключи из seed 42, run_demo)"],
-  key_arrow="открытый ключ, установлен офлайн",
+  key_arrow="вручную, администратором (не через диод)",
+  keylist="список ключей приёмника (для проверок 3 и 4)", keylist2="BOILER-01 → открытый ключ, TURBINE-01 → открытый ключ",
   foot1="C3 никуда не обращается: он сравнивает две вещи из одного кадра, SHA-256, который посчитал сам,",
   foot2="и SHA-256, за который ручается подпись. Заранее известен только открытый ключ (как образец печати).",
  )}[lang]
@@ -106,7 +108,7 @@ T = {
 W, H = 1240, 700
 start(W, H)
 o.append(f'<rect x="0" y="0" width="540" height="640" fill="#fff3f3"/>')
-o.append(f'<rect x="540" y="0" width="70" height="640" fill="#eceff3"/>')
+o.append(f'<rect x="540" y="0" width="70" height="400" fill="#eceff3"/>')
 o.append(f'<rect x="610" y="0" width="{W-610}" height="640" fill="#f2f6fb"/>')
 t(14, 26, T["ot"], 15, "start", R, "bold"); t(14, 44, T["ot2"], 11.5, "start", R)
 t(624, 26, T["rx"], 15, "start", B, "bold"); t(624, 44, T["rx2"], 11.5, "start", B)
@@ -160,7 +162,7 @@ for i, ((q, reason), sub) in enumerate(zip(T["checks"], T["check_sub"])):
     t(cx + 22, yy + 19, q, 11.5, "start", "#111", "bold")
     t(cx + 22, yy + 36, sub, 10.5, "start", "#444")
     line(cx + cw - 12, yy + 23, qx - 2, yy + 23, R, mk="r")
-    t(cx + cw + 16, yy + 18, T["no"], 10.5, "middle", R)
+    t(cx + cw + 16, yy + 14, T["no"], 10.5, "middle", R)
     rect(qx, yy + 8, 180, 30, R, "#fff1f1", rx=5, sw=1.2)
     t(qx + 90, yy + 28, reason, 12, "middle", R, "bold")
     if i < 3:
@@ -193,9 +195,11 @@ t(270, 442, T["key"], 13.5, "middle", B, "bold")
 for i, s in enumerate(T["key_l"]):
     t(30, 466 + 20 * i, s, 11.5 if i < 4 else 10.5, "start", "#222" if i < 4 else "#555",
       style="italic" if i == 4 else "normal")
-ky = 62 + 52 + 62 * 2 + 23
-path(f"M525,445 H596 V{ky} H{cx+10}", B, dash=True, mk="b", sw=1.5)
-t(520, 412, T["key_arrow"], 10.5, "end", B, "bold")
+rect(cx, 590, cw, 40, B, "#fff", rx=6, sw=1.4)
+t(cx + cw / 2, 607, T["keylist"], 11.5, "middle", B, "bold")
+t(cx + cw / 2, 622, T["keylist2"], 10.5, "middle", "#222")
+path(f"M270,570 V610 H{cx-2}", B, dash=True, mk="b", sw=1.5)
+t(285, 600, T["key_arrow"], 10.5, "start", B, "bold")
 
 t(14, 666, T["foot1"], 12, "start", "#111")
 t(14, 684, T["foot2"], 12, "start", "#111")

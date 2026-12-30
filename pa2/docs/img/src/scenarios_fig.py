@@ -118,7 +118,7 @@ strip(7, txlines(f), ["канал доставил", "тот же кадр дв�
 def timeline(n, rows, hi, missing, late, maxseq, title_note, note):
     W = 1160; H = 70 + 62 * len(rows) + 18 * len(note) + 10
     start(W, H)
-    x0, cw = 110, min(12, 1000 / (maxseq + 1))
+    x0, cw = 110, min(30, 820 / (maxseq + 1))
     for r, (label, H_, have, arrived) in enumerate(rows):
         y = 40 + 62 * r
         t(10, y + 16, label, 12, "start", "#111", "bold")
